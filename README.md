@@ -1,0 +1,66 @@
+# AIClipboard
+
+Qt Quick/QML 界面、C++ 数据核心，macOS / Windows 分别接原生系统 API。代码位于 AITools 多工具目录的 `clipboard/`。完整 Paste 功能对等仍在进行中，当前不是最终发布版。
+
+## 使用
+
+macOS 开发包：`dist/AIClipboard.app`。默认 Control+Option+V 呼出底部卡片带，现有 Paste 的 Option+C 不变；可在设置中调整，冲突时保留原快捷键。
+
+- 点击选卡，方向键切换，空格预览，回车或双击粘贴，Esc 收起。Mac 直接粘贴需要用户授予辅助功能权限；权限后的真实目标应用验收尚未完成。
+- 搜索入口默认收起。右键菜单包含复制、纯文本、编辑、OCR、收藏夹、队列和删除，主界面不再铺满操作按钮。
+- Cmd/Ctrl 点击多选、Shift 范围选择，支持批量文本复制、加入队列、删除；Cmd/Ctrl+Z 撤销本次进程中的删除。
+- 收藏夹可命名、换色、排序、移动记录；删除收藏夹保留记录。文本编辑保留记录身份，可设置粗体、斜体、下划线和删除线。
+- 队列和持续收集状态持久保存。Ctrl+Alt+N 尝试粘贴下一条，系统事件提交成功后才移除队首；不能据此证明目标应用已接受。
+- 设置支持系统/浅/深色主题、应用排除、历史保留、默认纯文本和粘贴目的地。暂停状态持久保存。
+- 归档导入导出使用 `.aiclip`；单归档上限 256 MiB，超限明确失败。导入校验通过后整批事务写入，不覆盖已有相同 ID 的记录。
+
+## 构建
+
+macOS 安装 Xcode 命令行工具，再执行：
+
+```sh
+brew install qtbase qtdeclarative qtsvg qtimageformats cmake ninja
+./scripts/build-macos.sh
+```
+
+脚本构建、测试、部署 Qt 运行库、检查运行时依赖并进行 ad-hoc 签名。正式证书、公证、自动更新尚未接入。
+
+Windows 安装 Visual Studio C++ 桌面工具、CMake、Ninja、匹配架构的 Qt 6.8+ MSVC 套件，包含 Quick Controls、SVG、Image Formats。开发者 PowerShell 设置 Qt 的 `CMAKE_PREFIX_PATH` 并将 Qt bin 加入 PATH：
+
+```powershell
+./scripts/build-windows.ps1
+```
+
+Windows 原生代码和打包脚本尚未在 Windows 运行，不能视为已交付兼容性验收。
+
+仅构建和测试：
+
+```sh
+cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
+cmake --build build
+ctest --test-dir build --output-on-failure
+./build/history_benchmark 100000
+```
+
+## MCP
+
+默认关闭。在设置 → AI 连接中，明确选择只读或读取与新建文本。只读包含全部未删除历史的文本和收藏夹信息。客户端 stdio 命令：
+
+- macOS：应用包内 `Contents/MacOS/AIClipboardMCP`。
+- Windows：与主程序同目录的 `AIClipboardMCP.exe`。
+
+支持 `clipboard_search`、`clipboard_get_text`、`clipboard_boards`；写入授权另启用 `clipboard_create_text`。不会向其他应用发送粘贴，也不会打开历史里的文件路径。关闭权限立即拒绝已有连接的后续请求。操作记录位于数据目录 `mcp-audit.jsonl`，只记时间、工具名和访问模式，不记内容及记录 ID；日志写入失败则拒绝操作。
+
+stdio 每行一个 JSON-RPC 对象，单请求上限 1 MiB，最终编码响应上限 1 MiB（JSON 转义和双份内容均计入），新建文本上限 512 KiB。实现 2026-07-28 的 `server/discover`、请求元数据、`resultType` 和无缓存工具列表，并兼容 2025-11-25 初始化握手。未宣称实现 MCP 的所有可选能力。规范：[官方 Schema](https://modelcontextprotocol.io/specification/2026-07-28/schema)。
+
+## 数据与性能边界
+
+数据使用 Qt AppLocalDataLocation，Mac 通常为 `~/Library/Application Support/AITools/AIClipboard/`，Windows 在当前用户本地应用数据目录。SQLite 当前未加密；跨设备同步和共享尚未实现。不会自动上传历史。
+
+单记录原始负载最多 64 MiB，最多 1024 个项目、每项目 256 种格式。Mac 180 ms 检查剪贴板代数，间隔内已被覆盖的内容无法恢复。原生格式读取仍在主线程；哈希和持久写入使用有界后台队列，退出等待已接收写入。超限或队列满会明确报告未保存。
+
+历史每页 100 条，预览最多 1200 字，图片按需缩放解码，搜索异步执行并丢弃旧结果。十万条文本基线：首屏数据库查询 p95 0.21 ms，无结果扫描 p95 69.35 ms；这不是 UI 帧率或双平台流畅度保证。
+
+文件记录保存引用而非文件备份。来源是采集时前台应用推断，快速切换时可能误归属。机密/临时剪贴板标记、常见密码应用及自定义应用排除生效，但无法识别所有未标记密码。
+
+当前验证与未完成范围分别见 [VALIDATION](docs/VALIDATION.md) 和 [ROADMAP](docs/ROADMAP.md)。

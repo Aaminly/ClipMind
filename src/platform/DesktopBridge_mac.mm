@@ -1,0 +1,409 @@
+#include <QCursor>
+#import <UniformTypeIdentifiers/UniformTypeIdentifiers.h>
+#include "DesktopBridge.h"
+#include "core/AppSettings.h"
+#include "MacClipboard.h"
+#include <QDateTime>
+#include <QImage>
+#include <QKeySequence>
+#include <QUrl>
+#include <QBuffer>
+#import <Vision/Vision.h>
+#import <AppKit/AppKit.h>
+#import <ServiceManagement/ServiceManagement.h>
+#import <Carbon/Carbon.h>
+#import <ApplicationServices/ApplicationServices.h>
+
+@interface ClipboardMaterialView : NSVisualEffectView
+@end
+@implementation ClipboardMaterialView
+- (NSView*)hitTest:(NSPoint)point {return nil;}
+@end
+
+@interface ClipboardSharingDelegate : NSObject <NSSharingServicePickerDelegate>
+@property(nonatomic,assign) DesktopBridge* bridge;
+@end
+@implementation ClipboardSharingDelegate
+- (void)sharingServicePicker:(NSSharingServicePicker*)picker didChooseSharingService:(NSSharingService*)service {
+    if(_bridge) emit _bridge->sharingFinished();
+}
+@end
+
+@interface ClipboardDragSource : NSObject <NSDraggingSource>
+@property(nonatomic,assign) DesktopBridge* bridge;
+@property(nonatomic,weak) NSView* sourceView;
+@end
+@implementation ClipboardDragSource
+- (NSDragOperation)draggingSession:(NSDraggingSession*)session sourceOperationMaskForDraggingContext:(NSDraggingContext)context {return NSDragOperationCopy;}
+- (void)draggingSession:(NSDraggingSession*)session endedAtPoint:(NSPoint)point operation:(NSDragOperation)operation {
+    // Qt's source view restores the mouse release that Cocoa consumes during native dragging.
+    if([_sourceView respondsToSelector:@selector(draggingSession:endedAtPoint:operation:)])
+        [(id<NSDraggingSource>)_sourceView draggingSession:session endedAtPoint:point operation:operation];
+    if(_bridge) emit _bridge->dragFinished();
+}
+@end
+
+struct MacState {
+    EventHotKeyRef hotkey = nullptr;
+    EventHotKeyRef nextHotkey = nullptr;
+    EventHandlerRef handler = nullptr;
+    pid_t target = 0;
+    pid_t lastExternal = 0;
+    NSSharingServicePicker* picker = nil;
+    ClipboardSharingDelegate* sharingDelegate = nil;
+    id activationObserver = nil;
+    id mouseObserver = nil;
+    id globalMouseObserver = nil;
+    NSEvent* lastDragEvent = nil;
+    ClipboardDragSource* dragSource = nil;
+};
+static QString string(NSString* s) { return s ? QString::fromUtf8(s.UTF8String) : QString(); }
+static NSString* nativeString(const QString& s) { return [NSString stringWithUTF8String:s.toUtf8().constData()]; }
+static OSStatus hotkeyHandler(EventHandlerCallRef, EventRef event, void* user) {
+    EventHotKeyID id; if(GetEventParameter(event,kEventParamDirectObject,typeEventHotKeyID,nullptr,sizeof(id),nullptr,&id)!=noErr) return eventNotHandledErr;
+    auto* bridge=static_cast<DesktopBridge*>(user); if(id.id==2) bridge->requestNext(); else bridge->shortcutTriggered(); return noErr;
+}
+DesktopBridge::DesktopBridge(QObject* parent): QObject(parent), native(new MacState) {
+    connect(&timer,&QTimer::timeout,this,&DesktopBridge::poll);
+    auto* state=static_cast<MacState*>(native);
+    state->globalMouseObserver=[NSEvent addGlobalMonitorForEventsMatchingMask:(NSEventMaskLeftMouseDown|NSEventMaskRightMouseDown|NSEventMaskOtherMouseDown) handler:^(NSEvent* event) {
+        const CGPoint point=CGEventGetLocation(event.CGEvent);
+        emit pointerPressed(QPoint(qRound(point.x),qRound(point.y)));
+    }];
+    state->mouseObserver=[NSEvent addLocalMonitorForEventsMatchingMask:(NSEventMaskLeftMouseDown|NSEventMaskLeftMouseDragged|NSEventMaskRightMouseDown|NSEventMaskOtherMouseDown) handler:^NSEvent*(NSEvent* event) {
+        if(event.type==NSEventTypeLeftMouseDown || event.type==NSEventTypeLeftMouseDragged) state->lastDragEvent=[event copy];
+        // Native menu tracking events have no window; let the menu finish normally.
+        if(event.type!=NSEventTypeLeftMouseDragged && event.window) {
+            const NSPoint point=[event.window convertPointToScreen:event.locationInWindow];
+            const QPoint position(qRound(point.x),qRound(NSMaxY(NSScreen.screens.firstObject.frame)-point.y));
+            if(!previewContains(position)) emit pointerPressed(position);
+        }
+        return event;
+    }];
+    state->activationObserver=[NSWorkspace.sharedWorkspace.notificationCenter addObserverForName:NSWorkspaceDidActivateApplicationNotification object:nil queue:NSOperationQueue.mainQueue usingBlock:^(NSNotification* notification) {
+        NSRunningApplication* app=notification.userInfo[NSWorkspaceApplicationKey];
+        if(app.processIdentifier!=NSProcessInfo.processInfo.processIdentifier) state->lastExternal=app.processIdentifier;
+    }];
+}
+DesktopBridge::~DesktopBridge() {
+    destroyPreview();
+    auto* s=static_cast<MacState*>(native);
+    if(s->hotkey) UnregisterEventHotKey(s->hotkey);
+    if(s->nextHotkey) UnregisterEventHotKey(s->nextHotkey);
+    if(s->handler) RemoveEventHandler(s->handler);
+    if(s->mouseObserver) [NSEvent removeMonitor:s->mouseObserver];
+    if(s->globalMouseObserver) [NSEvent removeMonitor:s->globalMouseObserver];
+    if(s->activationObserver) [NSWorkspace.sharedWorkspace.notificationCenter removeObserver:s->activationObserver];
+    s->sharingDelegate.bridge=nullptr; s->dragSource.bridge=nullptr;
+    delete s;
+}
+void DesktopBridge::start() {
+    auto* s=static_cast<MacState*>(native);
+    generation=[NSPasteboard generalPasteboard].changeCount;
+    EventTypeSpec event={kEventClassKeyboard,kEventHotKeyPressed};
+    OSStatus status=InstallApplicationEventHandler(hotkeyHandler,1,&event,this,&s->handler);
+    if(status==noErr && !setShortcut(shortcut)) emit problem(error);
+    if(status!=noErr) emit problem(QStringLiteral("快捷键注册失败（%1），请从菜单栏打开").arg(status));
+    timer.start(180);
+}
+void DesktopBridge::setPaused(bool value) { paused=value; generation=[NSPasteboard generalPasteboard].changeCount; }
+void DesktopBridge::requestShow() {
+    auto* s=static_cast<MacState*>(native);
+    auto* app=NSWorkspace.sharedWorkspace.frontmostApplication;
+    if(app.processIdentifier!=NSProcessInfo.processInfo.processIdentifier) s->target=app.processIdentifier;
+    else if(s->lastExternal) s->target=s->lastExternal;
+    emit activated();
+}
+void DesktopBridge::poll() {
+    @autoreleasepool {
+        NSPasteboard* board=NSPasteboard.generalPasteboard;
+        auto current=board.changeCount;
+        if(current==generation) return;
+        generation=current;
+        if(paused || (!backgroundCapture && !captureActive)) return;
+        if (@available(macOS 15.4, *)) {
+            if(board.accessBehavior==NSPasteboardAccessBehaviorAlwaysDeny) {
+                emit problem("系统已禁止读取剪贴板，请在系统设置中检查 AIClipboard 的剪贴板权限"); return;
+            }
+        }
+        auto* app=NSWorkspace.sharedWorkspace.frontmostApplication;
+        QStringList types; for(NSString* type in board.types) types.append(string(type));
+        if(!captureAllowed(types,string(app.bundleIdentifier),excludedApps,ignoreConfidential,ignoreTransient)) return;
+        Clip clip; clip.source=string(app.localizedName); clip.sourceId=string(app.bundleIdentifier);
+        clip.created=QDateTime::currentMSecsSinceEpoch(); clip.kind="data";
+        qint64 size=0;
+        for(NSPasteboardItem* item in board.pasteboardItems) {
+            ClipPart part;
+            for(NSString* type in item.types) {
+                NSData* data=[item dataForType:type]; if(!data) continue;
+                size+=data.length;
+                if(size>64*1024*1024) { emit problem("单条剪贴板超过 64 MiB，未保存"); return; }
+                part.insert(string(type),QByteArray(static_cast<const char*>(data.bytes),data.length));
+            }
+            if(!part.isEmpty()) clip.parts.append(part);
+        }
+        if(board.changeCount!=current) return; // Never persist a mixture of two clipboard generations.
+        clip.text=string([board stringForType:NSPasteboardTypeString]);
+        if(types.contains("public.file-url")) { clip.kind="file"; clip.text=string([board stringForType:NSPasteboardTypeFileURL]); }
+        else if(types.contains("public.png") || types.contains("public.tiff") || types.contains("public.jpeg") || types.contains("public.gif")) clip.kind="image";
+        else if(!clip.text.isEmpty()) clip.kind=classifyText(clip.text);
+        clip.title=clip.text.simplified().left(100);
+        if(clip.title.isEmpty()) clip.title=clip.kind=="image"?"图片":clip.kind=="file"?"文件":"剪贴板内容";
+        if(!clip.parts.isEmpty()) emit captured(clip);
+    }
+}
+bool DesktopBridge::write(const Clip& clip,bool plain) {
+    error.clear();
+    @autoreleasepool {
+        if(clip.parts.isEmpty() || (plain && clip.text.isEmpty())) { error="该记录没有可复制的内容或纯文本"; return false; }
+        Clip output=clip;
+        if(plain) output.parts={{{"text/plain",clip.text.toUtf8()}}};
+        NSArray<NSPasteboardItem*>* items=pasteboardItems(output,error);
+        if(!error.isEmpty()) return false;
+        auto* board=NSPasteboard.generalPasteboard;
+        [board clearContents]; BOOL ok=[board writeObjects:items]; generation=board.changeCount;
+        if(!ok) error="写入系统剪贴板失败"; return ok;
+    }
+}
+bool DesktopBridge::canPaste() {
+    error.clear(); auto* s=static_cast<MacState*>(native);
+    if(!AXIsProcessTrusted()) { error="直接粘贴需要在系统设置 → 隐私与安全性 → 辅助功能中允许 AIClipboard；也可使用“复制”"; return false; }
+    auto* target=[NSRunningApplication runningApplicationWithProcessIdentifier:s->target];
+    if(!target || target.terminated) { error="没有可返回的应用，请从目标应用用快捷键呼出"; return false; }
+    return true;
+}
+bool DesktopBridge::sendPaste() {
+    if(!canPaste()) return false;
+    auto* s=static_cast<MacState*>(native);
+    auto* target=[NSRunningApplication runningApplicationWithProcessIdentifier:s->target];
+    if(![target activateWithOptions:0]) { error="无法激活目标应用"; return false; }
+    CGEventRef down=CGEventCreateKeyboardEvent(nullptr,kVK_ANSI_V,true);
+    CGEventRef up=CGEventCreateKeyboardEvent(nullptr,kVK_ANSI_V,false);
+    if(!down || !up) { if(down) CFRelease(down); if(up) CFRelease(up); error="无法创建粘贴事件"; return false; }
+    CGEventSetFlags(down,kCGEventFlagMaskCommand); CGEventSetFlags(up,kCGEventFlagMaskCommand);
+    CGEventPostToPid(s->target,down); CGEventPostToPid(s->target,up);
+    CFRelease(down); CFRelease(up); return true; // Submission does not prove target-app acceptance.
+}
+
+QImage DesktopBridge::sourceIcon(const QString& sourceId) {
+    @autoreleasepool {
+        NSImage* icon=nil;const bool file=sourceId.startsWith("filetype:");
+        if(file) {
+            const auto extension=sourceId.mid(9);
+            if(extension.size()>16 || extension.contains('/') || extension.contains('\\')) return {};
+            UTType* type=[UTType typeWithFilenameExtension:nativeString(extension)] ?: UTTypeData;
+            icon=[NSWorkspace.sharedWorkspace iconForContentType:type];
+        } else {
+            auto* url=[NSWorkspace.sharedWorkspace URLForApplicationWithBundleIdentifier:nativeString(sourceId)];
+            if(!url) return {};
+            icon=[NSWorkspace.sharedWorkspace iconForFile:url.path];
+        }
+        if(!icon) return {};
+        // Render only the pixels displayed; TIFFRepresentation encodes every large icon representation.
+        const int edge=file?256:80;
+        NSBitmapImageRep* bitmap=[[NSBitmapImageRep alloc] initWithBitmapDataPlanes:nil pixelsWide:edge pixelsHigh:edge bitsPerSample:8 samplesPerPixel:4 hasAlpha:YES isPlanar:NO colorSpaceName:NSDeviceRGBColorSpace bytesPerRow:edge*4 bitsPerPixel:32];
+        if(!bitmap) return {};
+        [NSGraphicsContext saveGraphicsState];
+        NSGraphicsContext.currentContext=[NSGraphicsContext graphicsContextWithBitmapImageRep:bitmap];
+        [icon drawInRect:NSMakeRect(0,0,edge,edge) fromRect:NSZeroRect operation:NSCompositingOperationCopy fraction:1 respectFlipped:NO hints:@{NSImageHintInterpolation:@(NSImageInterpolationHigh)}];
+        [NSGraphicsContext restoreGraphicsState];
+        return QImage(bitmap.bitmapData,edge,edge,bitmap.bytesPerRow,QImage::Format_RGBA8888_Premultiplied).copy();
+    }
+}
+
+bool DesktopBridge::setShortcut(const QString& sequence,bool stack,bool validateOnly) {
+    if(auto message=AppSettings::validateShortcut(sequence); !message.isEmpty()) {error=message; return false;}
+    auto* s=static_cast<MacState*>(native); error.clear();
+    auto& hotkey=stack ? s->nextHotkey : s->hotkey;
+    auto& configured=stack ? stackShortcut : shortcut;
+    if(hotkey && configured==sequence) return true;
+    if(sequence.isEmpty() && validateOnly) return true;
+    if(sequence.isEmpty()) { if(hotkey) UnregisterEventHotKey(hotkey); hotkey=nullptr; configured.clear(); return true; }
+    const QKeySequence parsed(sequence,QKeySequence::PortableText);
+    if(parsed.count()!=1) {error="快捷键必须是一个组合"; return false;}
+    const auto key=parsed[0].key(); const auto modifiers=parsed[0].keyboardModifiers();
+
+    auto source=TISCopyCurrentKeyboardLayoutInputSource();
+    auto data=source ? static_cast<CFDataRef>(TISGetInputSourceProperty(source,kTISPropertyUnicodeKeyLayoutData)) : nullptr;
+    const QMap<int,int> special={{Qt::Key_Left,kVK_LeftArrow},{Qt::Key_Right,kVK_RightArrow},{Qt::Key_Up,kVK_UpArrow},{Qt::Key_Down,kVK_DownArrow},{Qt::Key_Space,kVK_Space},{Qt::Key_Tab,kVK_Tab},{Qt::Key_Return,kVK_Return},{Qt::Key_Backspace,kVK_Delete},{Qt::Key_Delete,kVK_ForwardDelete},{Qt::Key_Home,kVK_Home},{Qt::Key_End,kVK_End},{Qt::Key_PageUp,kVK_PageUp},{Qt::Key_PageDown,kVK_PageDown}};
+    const int functionKeys[]={kVK_F1,kVK_F2,kVK_F3,kVK_F4,kVK_F5,kVK_F6,kVK_F7,kVK_F8,kVK_F9,kVK_F10,kVK_F11,kVK_F12,kVK_F13,kVK_F14,kVK_F15,kVK_F16,kVK_F17,kVK_F18,kVK_F19,kVK_F20};
+    int code=key>=Qt::Key_F1 && key<=Qt::Key_F20 ? functionKeys[key-Qt::Key_F1] : special.value(key,-1);
+    if(data && code<0) {
+        auto layout=reinterpret_cast<const UCKeyboardLayout*>(CFDataGetBytePtr(data));
+        for(int candidate=0;candidate<128;++candidate) {
+            UInt32 dead=0; UniChar chars[4]; UniCharCount length=0;
+            auto result=UCKeyTranslate(layout,candidate,kUCKeyActionDown,0,LMGetKbdType(),kUCKeyTranslateNoDeadKeysBit,&dead,4,&length,chars);
+            if(result==noErr && length==1 && QChar(chars[0]).toUpper()==QChar(int(key))) {code=candidate; break;}
+        }
+    }
+    if(source) CFRelease(source);
+    if(code<0) {error="当前键盘布局无法映射此快捷键"; return false;}
+    UInt32 nativeModifiers=0;
+    if(modifiers & Qt::ControlModifier) nativeModifiers|=cmdKey;
+    if(modifiers & Qt::AltModifier) nativeModifiers|=optionKey;
+    if(modifiers & Qt::ShiftModifier) nativeModifiers|=shiftKey;
+    if(modifiers & Qt::MetaModifier) nativeModifiers|=controlKey;
+    CFArrayRef hotkeys=nullptr;
+    if(CopySymbolicHotKeys(&hotkeys)!=noErr) {error="无法检查系统快捷键，原快捷键保持不变"; return false;}
+    bool reserved=false;
+    for(NSDictionary* item in (__bridge NSArray*)hotkeys) {
+        if([item[(__bridge NSString*)kHISymbolicHotKeyEnabled] boolValue] && [item[(__bridge NSString*)kHISymbolicHotKeyCode] intValue]==code && [item[(__bridge NSString*)kHISymbolicHotKeyModifiers] unsignedIntValue]==nativeModifiers) {reserved=true; break;}
+    }
+    if(hotkeys) CFRelease(hotkeys);
+    if(reserved) {error="该组合已被系统快捷键使用，请在系统设置中检查键盘快捷键；原快捷键保持不变"; return false;}
+    EventHotKeyRef replacement=nullptr;
+    auto result=RegisterEventHotKey(code,nativeModifiers,{'AICP',stack ? 2u : 1u},GetApplicationEventTarget(),0,&replacement);
+    if(result!=noErr) {error=QString("快捷键被占用或不可注册（%1），原快捷键保留").arg(result); return false;}
+    if(validateOnly) {UnregisterEventHotKey(replacement); return true;}
+    if(hotkey) UnregisterEventHotKey(hotkey); hotkey=replacement; configured=sequence; return true;
+}
+
+QPair<QString,QString> DesktopBridge::recognize(const QImage& image) {
+    if(image.isNull()) return {{},"图片不可用"};
+    @autoreleasepool {
+        const auto scaled=image.width()>4096 || image.height()>4096 ? image.scaled(4096,4096,Qt::KeepAspectRatio,Qt::SmoothTransformation) : image;
+        QByteArray bytes; QBuffer buffer(&bytes); buffer.open(QIODevice::WriteOnly);
+        if(!scaled.save(&buffer,"PNG")) return {{},"无法解码图片"};
+        NSData* data=[NSData dataWithBytes:bytes.constData() length:bytes.size()];
+        VNRecognizeTextRequest* request=[[VNRecognizeTextRequest alloc] init];
+        request.recognitionLevel=VNRequestTextRecognitionLevelAccurate;
+        request.recognitionLanguages=@[@"zh-Hans",@"en-US"]; request.usesLanguageCorrection=YES;
+        VNImageRequestHandler* handler=[[VNImageRequestHandler alloc] initWithData:data options:@{}];
+        NSError* error=nil;
+        if(![handler performRequests:@[request] error:&error]) return {{},string(error.localizedDescription)};
+        QStringList lines;
+        for(VNRecognizedTextObservation* observation in request.results) {
+            VNRecognizedText* candidate=[observation topCandidates:1].firstObject;
+            if(candidate) lines.append(string(candidate.string));
+        }
+        return {lines.join("\n"),{}};
+    }
+}
+
+void DesktopBridge::requestNext() {
+    auto* s=static_cast<MacState*>(native); auto* app=NSWorkspace.sharedWorkspace.frontmostApplication;
+    if(app.processIdentifier!=NSProcessInfo.processInfo.processIdentifier) s->target=app.processIdentifier;
+    emit nextRequested();
+}
+bool DesktopBridge::setStackEnabled(bool enabled) {
+    if(enabled) return setShortcut(stackShortcut,true);
+    auto saved=stackShortcut; auto result=setShortcut("",true); stackShortcut=saved; return result;
+}
+
+// The material is below Qt's transparent content view, so it never receives input.
+#include <QWindow>
+#include <QGuiApplication>
+void DesktopBridge::applyMaterial(QWindow* window) {
+    if(QGuiApplication::platformName() != "cocoa") return;
+    NSView* content=(__bridge NSView*)reinterpret_cast<void*>(window->winId());
+    NSWindow* nativeWindow=content.window;
+    nativeWindow.hidesOnDeactivate=NO;
+    nativeWindow.opaque=NO; nativeWindow.backgroundColor=NSColor.clearColor;
+    nativeWindow.hasShadow=YES;
+    NSVisualEffectView* material=nil;
+    for(NSView* child in content.subviews) if([child isKindOfClass:ClipboardMaterialView.class]) {material=(NSVisualEffectView*)child;break;}
+    if(!material) {
+        material=[[ClipboardMaterialView alloc] initWithFrame:content.bounds];
+        material.autoresizingMask=NSViewWidthSizable|NSViewHeightSizable;
+        [content addSubview:material positioned:NSWindowBelow relativeTo:nil];
+    }
+    material.frame=content.bounds;
+    material.blendingMode=NSVisualEffectBlendingModeBehindWindow;
+    material.state=NSVisualEffectStateActive;
+    material.material=NSVisualEffectMaterialPopover;
+    material.appearance=[NSAppearance appearanceNamed:window->property("dark").toBool() ? NSAppearanceNameDarkAqua : NSAppearanceNameAqua];
+    // Mask the native material itself; do not flatten its backdrop with layer clipping.
+    const CGFloat radius=20.0*window->height()/438.0;
+    const CGFloat side=2*ceil(radius)+1;
+    if(!material.maskImage || material.maskImage.size.width!=side) {
+        NSImage* mask=[NSImage imageWithSize:NSMakeSize(side,side) flipped:NO drawingHandler:^BOOL(NSRect rect) {
+            [NSColor.blackColor setFill];[[NSBezierPath bezierPathWithRoundedRect:rect xRadius:radius yRadius:radius] fill];return YES;
+        }];
+        mask.capInsets=NSEdgeInsetsMake(ceil(radius),ceil(radius),ceil(radius),ceil(radius));
+        mask.resizingMode=NSImageResizingModeStretch;material.maskImage=mask;
+    }
+    material.wantsLayer=YES;material.layer.cornerRadius=0;material.layer.masksToBounds=NO;
+    // Keep the backdrop inside the content tree, underneath Qt's Metal drawable.
+    material.layer.zPosition=-1;
+
+}
+
+bool DesktopBridge::share(const Clip& clip,QWindow* window) {
+    error.clear(); if(!window || QGuiApplication::platformName()!="cocoa") {error="当前窗口不支持系统分享"; return false;}
+    NSArray* items=sharingItems(clip,error); if(!error.isEmpty()) return false;
+    NSView* view=(__bridge NSView*)reinterpret_cast<void*>(window->winId());
+    auto* state=static_cast<MacState*>(native);
+    state->picker=[[NSSharingServicePicker alloc] initWithItems:items];
+    state->sharingDelegate=[[ClipboardSharingDelegate alloc] init]; state->sharingDelegate.bridge=this;
+    state->picker.delegate=state->sharingDelegate;
+    [state->picker showRelativeToRect:NSMakeRect(NSMidX(view.bounds),NSMidY(view.bounds),1,1) ofView:view preferredEdge:NSMaxYEdge];
+    return true;
+}
+
+bool DesktopBridge::startNativeDrag(const Clip& clip,QWindow* window) {
+    error.clear();
+    auto* state=static_cast<MacState*>(native);
+    NSEvent* event=state->lastDragEvent;
+    if(!window || !event) {error="没有收到原生鼠标拖动事件，请从卡片正文拖动"; return false;}
+    if(!(QGuiApplication::mouseButtons() & Qt::LeftButton)) {error="鼠标已松开，请按住卡片拖动"; return false;}
+    NSArray<NSPasteboardItem*>* items=pasteboardItems(clip,error); if(!error.isEmpty()) return false;
+    NSView* view=(__bridge NSView*)reinterpret_cast<void*>(window->winId());
+    if(event.window!=view.window) {error="拖动来源窗口已改变，请重试"; return false;}
+    state->dragSource=[[ClipboardDragSource alloc] init]; state->dragSource.bridge=this; state->dragSource.sourceView=view;
+    NSMutableArray<NSDraggingItem*>* dragging=[NSMutableArray array];
+    NSPoint point=[view convertPoint:event.locationInWindow fromView:nil];
+    NSInteger offset=0;
+    for(NSPasteboardItem* item in items) {
+        [item setString:@"local" forType:@"com.trolltech.anymime.application--x-aitools-clipboard-origin"];
+        [item setString:@"drag" forType:@"com.trolltech.qt.MimeTypeName"];
+        NSDraggingItem* entry=[[NSDraggingItem alloc] initWithPasteboardWriter:item];
+        NSData* data=[item dataForType:NSPasteboardTypePNG] ?: [item dataForType:NSPasteboardTypeTIFF];
+        NSImage* image=data?[[NSImage alloc] initWithData:data]:nil;
+        if(!image) image=[NSWorkspace.sharedWorkspace iconForContentType:UTTypeData];
+        [entry setDraggingFrame:NSMakeRect(point.x+offset,point.y+offset,64,64) contents:image];
+        [dragging addObject:entry]; offset+=4;
+    }
+    [view beginDraggingSessionWithItems:dragging event:event source:state->dragSource];
+    return true;
+}
+
+QString DesktopBridge::chooseExcludedApp() {
+    NSOpenPanel* panel=NSOpenPanel.openPanel;
+    panel.title=@"选择不记录的应用"; panel.canChooseDirectories=NO; panel.canChooseFiles=YES;
+    panel.allowsMultipleSelection=NO; panel.allowedContentTypes=@[UTTypeApplicationBundle];
+    if([panel runModal]!=NSModalResponseOK) return {};
+    auto bundle=[NSBundle bundleWithURL:panel.URL];
+    if(!bundle.bundleIdentifier) {error="无法读取所选应用的标识"; emit problem(error); return {};}
+    return string(bundle.bundleIdentifier);
+}
+QString DesktopBridge::applicationName(const QString& sourceId) const {
+    NSURL* url=[NSWorkspace.sharedWorkspace URLForApplicationWithBundleIdentifier:nativeString(sourceId)];
+    if(!url) return sourceId;
+    return string([NSFileManager.defaultManager displayNameAtPath:url.path]);
+}
+
+bool DesktopBridge::launchAtLogin() const {
+    if(@available(macOS 13.0,*)) return SMAppService.mainAppService.status==SMAppServiceStatusEnabled;
+    return false;
+}
+bool DesktopBridge::setLaunchAtLogin(bool enabled) {
+    error.clear();
+    if(@available(macOS 13.0,*)) {
+        NSError* failure=nil;
+        bool ok=enabled ? [SMAppService.mainAppService registerAndReturnError:&failure] : [SMAppService.mainAppService unregisterAndReturnError:&failure];
+        if(!ok) {error=string(failure.localizedDescription); return false;}
+        if(enabled && !launchAtLogin()) {error="请在系统设置 → 通用 → 登录项中允许 AIClipboard，然后重新打开设置查看状态"; return false;}
+        return true;
+    }
+    error="登录启动需要 macOS 13 或更新版本"; return false;
+}
+void DesktopBridge::playCaptureSound() { [[NSSound soundNamed:@"Pop"] play]; }
+
+bool DesktopBridge::supportsWindowSharing() const {if(@available(macOS 15.0,*)) return false;return true;}
+bool DesktopBridge::setWindowSharing(QWindow* window,bool allow) {
+    if(!window) return false;
+    NSView* view=(__bridge NSView*)reinterpret_cast<void*>(window->winId());
+    if(!view.window) return false;
+    view.window.sharingType=allow ? NSWindowSharingReadOnly : NSWindowSharingNone;
+    return true;
+}

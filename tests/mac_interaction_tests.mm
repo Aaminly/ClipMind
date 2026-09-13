@@ -1,0 +1,103 @@
+#include <QtTest>
+#include <QWindow>
+#include <QGuiApplication>
+#include "platform/DesktopBridge.h"
+#include "platform/MacClipboard.h"
+class MacInteractionTests: public QObject {
+    Q_OBJECT
+private slots:
+    void previewUsesNativePopoverAndEventHitTesting() {
+        if(QGuiApplication::platformName()!="cocoa") QSKIP("Requires native popover");
+        DesktopBridge bridge; QWindow window; window.resize(800,280);window.show();
+        Clip clip;clip.id="preview-test";clip.kind="text";clip.text="中文预览内容";clip.parts={{{"text/plain",clip.text.toUtf8()},{"text/html",("<p style=\"color:#000000\">"+clip.text+"</p>").toUtf8()}}};
+        QSignalSpy closed(&bridge,&DesktopBridge::previewClosed);
+        QVERIFY(bridge.showPreview(clip,&window,QRectF(30,45,200,220),true));
+        QVERIFY(bridge.previewVisible());
+        auto* native=(__bridge NSView*)reinterpret_cast<void*>(window.winId());
+        QVERIFY(native.window.childWindows.count>0);
+        NSWindow* popup=native.window.childWindows.firstObject;
+        auto textView=[](auto&& self,NSView* view)->NSTextView* {
+            if([view isKindOfClass:NSTextView.class]) return (NSTextView*)view;
+            for(NSView* child in view.subviews) if(auto* found=self(self,child)) return found;
+            return nil;
+        };
+        auto* text=textView(textView,popup.contentView);QVERIFY(text!=nil);
+        QCOMPARE(QString::fromNSString(text.string),clip.text);QVERIFY(!text.editable);QVERIFY(text.selectable);
+        const bool dark=[[text.effectiveAppearance bestMatchFromAppearancesWithNames:@[NSAppearanceNameDarkAqua,NSAppearanceNameAqua]] isEqualToString:NSAppearanceNameDarkAqua];QVERIFY(dark);
+        __block CGFloat brightness=0;
+        [text.effectiveAppearance performAsCurrentDrawingAppearance:^{
+            NSColor* color=[text.textStorage attribute:NSForegroundColorAttributeName atIndex:0 effectiveRange:nil];
+            brightness=[color colorUsingColorSpace:NSColorSpace.genericRGBColorSpace].brightnessComponent;
+        }];
+        QVERIFY(brightness>0.7);
+        const NSRect frame=popup.frame;
+        const QPoint center(qRound(NSMidX(frame)),qRound(NSMaxY(NSScreen.screens.firstObject.frame)-NSMidY(frame)));
+        QVERIFY(bridge.previewContains(center));QVERIFY(!bridge.previewContains(QPoint(-10000,-10000)));
+        bridge.closePreview();QTRY_VERIFY(!bridge.previewVisible());QTRY_COMPARE(closed.count(),1);
+        QVERIFY(bridge.showPreview(clip,&window,QRectF(300,45,200,220),false));
+        text=textView(textView,native.window.childWindows.firstObject.contentView);QVERIFY(text);
+        QCOMPARE(QString::fromNSString(text.string),clip.text);
+        [text.effectiveAppearance performAsCurrentDrawingAppearance:^{
+            NSColor* color=[text.textStorage attribute:NSForegroundColorAttributeName atIndex:0 effectiveRange:nil];
+            brightness=[color colorUsingColorSpace:NSColorSpace.genericRGBColorSpace].brightnessComponent;
+        }];
+        QVERIFY(brightness<0.3);
+        bridge.closePreview();
+    }
+
+    void nativeGlassIsBehindContentAndTracksTheme() {
+        if(QGuiApplication::platformName()!="cocoa") QSKIP("Requires Cocoa compositing");
+        QWindow window; QSurfaceFormat format;format.setAlphaBufferSize(8);window.setFormat(format);window.resize(800,280);window.setProperty("dark",true);window.create();
+        DesktopBridge::applyMaterial(&window);
+        NSView* content=(__bridge NSView*)reinterpret_cast<void*>(window.winId());
+        NSVisualEffectView* glass=nil;
+        for(NSView* view in content.subviews) if([view isKindOfClass:NSVisualEffectView.class]) glass=(NSVisualEffectView*)view;
+        QVERIFY(glass!=nil);QVERIFY(content.window.contentView==content);QVERIFY(glass.superview==content);QVERIFY([glass hitTest:NSMakePoint(20,20)]==nil);QVERIFY(!content.window.opaque);
+        QCOMPARE(glass.blendingMode,NSVisualEffectBlendingModeBehindWindow);
+        QCOMPARE(glass.material,NSVisualEffectMaterialPopover);
+        QCOMPARE(glass.frame.size.width,content.bounds.size.width);
+        window.setProperty("dark",false);DesktopBridge::applyMaterial(&window);
+        QVERIFY([glass.appearance.name isEqualToString:NSAppearanceNameAqua]);
+        QCOMPARE(glass.material,NSVisualEffectMaterialPopover);
+        window.resize(1000,280);QCoreApplication::processEvents();
+        DesktopBridge::applyMaterial(&window);
+        QCOMPARE(content.frame.size.width,glass.bounds.size.width);
+        QVERIFY(glass.maskImage!=nil);QVERIFY(!glass.layer.masksToBounds);
+    }
+
+    void nativeDragPreservesEveryImageAndCustomFormat() {
+        Clip clip; clip.parts={{{"image/png","first-image"},{"com.example.raw","one"}},{{"public.tiff","second-image"}}};
+        QString error; auto items=pasteboardItems(clip,error); QVERIFY(error.isEmpty()); QCOMPARE(items.count,NSUInteger(2));
+        NSData* png=[items[0] dataForType:@"public.png"];
+        QCOMPARE(QByteArray((const char*)png.bytes,png.length),QByteArray("first-image"));
+        NSData* raw=[items[0] dataForType:@"com.example.raw"];
+        QCOMPARE(QByteArray((const char*)raw.bytes,raw.length),QByteArray("one"));
+        NSData* tiff=[items[1] dataForType:@"public.tiff"];
+        QCOMPARE(QByteArray((const char*)tiff.bytes,tiff.length),QByteArray("second-image"));
+    }
+    void uriListKeepsWebLinksAndAlternatePayloads() {
+        Clip clip; clip.parts={{{"text/uri-list","https://example.com/page"},{"text/plain","Example"},{"com.example.raw","raw"}}};
+        QString error; auto items=pasteboardItems(clip,error); QVERIFY2(error.isEmpty(),qPrintable(error)); QCOMPARE(items.count,NSUInteger(1));
+        QCOMPARE(QString::fromUtf8([items[0] stringForType:NSPasteboardTypeURL].UTF8String),QString("https://example.com/page"));
+        QCOMPARE(QString::fromUtf8([items[0] stringForType:NSPasteboardTypeString].UTF8String),QString("Example"));
+        QVERIFY([items[0] dataForType:@"com.example.raw"]!=nil);
+        QVERIFY([items[0] dataForType:@"com.trolltech.anymime.text--uri-list"]!=nil);
+        auto shared=sharingItems(clip,error); QVERIFY2(error.isEmpty(),qPrintable(error)); QCOMPARE(shared.count,NSUInteger(1)); QVERIFY([shared[0] isKindOfClass:NSURL.class]);
+    }
+    void shareKeepsMixedItemsAndRichText() {
+        Clip c; c.parts={{{"text/plain","one"}},{{"public.html","<b>two</b>"},{"public.utf8-plain-text","two"}},{{"public.file-url","file:///tmp/report.pdf"}}};
+        QString error; NSArray* items=sharingItems(c,error);
+        QVERIFY2(error.isEmpty(),qPrintable(error)); QCOMPARE(items.count,NSUInteger(3));
+        QCOMPARE(QString::fromUtf8([(NSString*)items[0] UTF8String]),QString("one"));
+        QVERIFY([items[1] isKindOfClass:NSAttributedString.class]);
+        QCOMPARE(QString::fromUtf8([(NSAttributedString*)items[1] string].UTF8String),QString("two"));
+        QVERIFY([items[2] isKindOfClass:NSURL.class]);
+        QCOMPARE(QString::fromUtf8([(NSURL*)items[2] path].UTF8String),QString("/tmp/report.pdf"));
+    }
+    void unknownShareFormatDoesNotSilentlyDisappear() {
+        Clip c; c.parts={{{"text/plain","one"}},{{"com.example.unknown","binary"}}};
+        QString error; auto items=sharingItems(c,error); QCOMPARE(items.count,NSUInteger(0)); QVERIFY(!error.isEmpty());
+    }
+};
+QTEST_MAIN(MacInteractionTests)
+#include "mac_interaction_tests.moc"
