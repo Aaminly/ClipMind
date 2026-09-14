@@ -12,6 +12,6 @@ int main(int argc,char** argv) {
     QCoreApplication app(argc,argv);
     app.setOrganizationName("AITools"); app.setApplicationName("AIClipboard");
     const auto directory=QStandardPaths::writableLocation(QStandardPaths::AppLocalDataLocation);
-    if(!QFileInfo::exists(directory)) {qCritical("Open AIClipboard and enable MCP in settings first"); return 1;}
+    if(!QFileInfo::exists(directory)) {qCritical("Open ClipMind and enable MCP in settings first"); return 1;}
     return runMcp(directory);
 }

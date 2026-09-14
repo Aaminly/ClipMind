@@ -1,6 +1,7 @@
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Controls.Basic
+import QtQuick.Controls.impl as Impl
 
 Item {
     id: tabs
@@ -14,9 +15,9 @@ Item {
     property int draggingIndex: -1
     property real dragOffset: 0
     property real dragWidth: 0
-    signal manageRequested(string board)
-    readonly property color ink: dark ? "#f5f5f7" : "#242426"
-    readonly property color muted: dark ? "#ababaf" : "#76767b"
+    signal manageRequested(string board, real menuX, real menuY)
+    readonly property color ink: dark ? "#f5f5f7" : "#1c222b"
+    readonly property color muted: dark ? "#ababaf" : "#414750"
     implicitWidth: contents.width + add.width + 8
     implicitHeight: 40
     function selectBoard(id) { finishEditing(); history.boardId=id; history.pinnedOnly=false }
@@ -65,7 +66,7 @@ Item {
         contentItem: Text { text: parent.text; font: parent.font; color: tabs.ink; verticalAlignment: Text.AlignVCenter; textFormat: Text.PlainText }
         background: Rectangle {
             anchors.verticalCenter: parent.verticalCenter; width: parent.width; height: 28; radius: 6
-            color: parent.checked || parent.down ? (tabs.dark ? "#24ffffff" : "#14000000") : parent.hovered ? (tabs.dark ? "#12ffffff" : "#09000000") : "transparent"
+            color: parent.checked || parent.down ? (tabs.dark ? "#24ffffff" : "#24000000") : parent.hovered ? (tabs.dark ? "#12ffffff" : "#14000000") : "transparent"
             border.width: parent.visualFocus ? 1 : 0; border.color: "#3898ff"
         }
     }
@@ -83,7 +84,7 @@ Item {
                 width: clipboardLabel.implicitWidth+44
                 contentItem: Row {
                     spacing: 6
-                    Image { source: "icons/history.svg"; width: 14; height: 14; anchors.verticalCenter: parent.verticalCenter; opacity: tabs.dark ? 0.8 : 0.6 }
+                    Impl.IconImage { source: "icons/history.svg"; width: 14; height: 14; anchors.verticalCenter: parent.verticalCenter; color: tabs.dark ? "#a5a5aa" : tabs.muted; opacity: tabs.dark ? 0.8 : 1 }
                     Text { id: clipboardLabel; text: "剪贴板"; color: tabs.ink; font: clipboard.font; anchors.verticalCenter: parent.verticalCenter }
                 }
                 onClicked: tabs.selectBoard("")
@@ -154,7 +155,7 @@ Item {
                         onReleased: function(mouse) {
                             if(tab.editing) return
                             const to=tabs.insertion, wasMoving=moving; tabs.insertion=-1; tabs.draggingIndex=-1; tabs.dragOffset=0; moving=false
-                            if(mouse.button===Qt.RightButton) {tabs.manageRequested(tab.modelData.id); return}
+                            if(mouse.button===Qt.RightButton) { const point=tab.mapToItem(null,0,tab.height); tabs.manageRequested(tab.modelData.id,point.x,point.y); return }
                             if(wasMoving) {
                                 if(to>=0 && to!==tab.index) {
                                     let ids=history.boards.map(b=>b.id); const id=ids.splice(tab.index,1)[0]; ids.splice(to,0,id); history.reorderBoards(ids)
@@ -194,7 +195,7 @@ Item {
         id: add; objectName: "addBoardButton"; anchors.right: parent.right; height: parent.height; width: 32
         text: "新建收藏夹"; Accessible.name: text
         icon.source: "icons/plus.svg"; icon.width: 20; icon.height: 20; icon.color: tabs.muted; display: AbstractButton.IconOnly
-        background: Rectangle { anchors.centerIn: parent; width: 30; height: 30; radius: 6; color: add.down || add.hovered ? (tabs.dark ? "#24ffffff" : "#14000000") : "transparent"; border.width: add.visualFocus ? 1 : 0; border.color: "#3898ff" }
+        background: Rectangle { anchors.centerIn: parent; width: 30; height: 30; radius: 6; color: add.down || add.hovered ? (tabs.dark ? "#24ffffff" : "#24000000") : "transparent"; border.width: add.visualFocus ? 1 : 0; border.color: "#3898ff" }
         onClicked: tabs.createBoard()
         ToolTip.visible: hovered; ToolTip.text: text; ToolTip.delay: 700
     }

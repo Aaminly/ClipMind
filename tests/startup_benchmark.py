@@ -12,7 +12,7 @@ import subprocess
 import tempfile
 
 parser = argparse.ArgumentParser(description=__doc__)
-parser.add_argument('--app', type=Path, required=True, help='AIClipboard executable or .app')
+parser.add_argument('--app', type=Path, required=True, help='ClipMind executable or .app')
 parser.add_argument('--database', type=Path, required=True)
 parser.add_argument('--settings', type=Path)
 parser.add_argument('--runs', type=int, default=5)
@@ -20,7 +20,7 @@ parser.add_argument('--output', type=Path, required=True)
 args = parser.parse_args()
 if not 1 <= args.runs <= 30:
     parser.error('--runs must be between 1 and 30')
-binary = args.app / 'Contents/MacOS/AIClipboard' if args.app.suffix == '.app' else args.app
+binary = args.app / 'Contents/MacOS/ClipMind' if args.app.suffix == '.app' else args.app
 runs = []
 with tempfile.TemporaryDirectory(prefix='aiclip-startup-') as temporary:
     directory = Path(temporary)

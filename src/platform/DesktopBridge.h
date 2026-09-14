@@ -10,6 +10,7 @@ class QWindow;
 
 class DesktopBridge : public QObject {
     Q_OBJECT
+    Q_PROPERTY(int keyboardModifiers READ keyboardModifiers NOTIFY keyboardModifiersChanged)
 public:
     explicit DesktopBridge(QObject* parent = nullptr);
     ~DesktopBridge();
@@ -38,6 +39,8 @@ public:
     Q_INVOKABLE QString applicationName(const QString& sourceId) const;
     Q_INVOKABLE bool setShortcuts(const QString& show,const QString& stack);
     Q_INVOKABLE void setShortcutRecording(bool value);
+    Q_INVOKABLE void trackKeyboardModifiers(QWindow* window);
+    int keyboardModifiers() const { return heldModifiers; }
     static QPair<QString,QString> recognize(const QImage& image);
     static QImage sourceIcon(const QString& sourceId);
     void setPaused(bool value);
@@ -57,6 +60,7 @@ public:
 public slots:
     void clipboardChanged() { poll(); }
 signals:
+    void keyboardModifiersChanged();
     void previewRotateRequested(const QString& id,int turns);
     void previewClosed();
     void previewNavigate(int direction);
@@ -70,6 +74,8 @@ signals:
     void nextRequested();
     void problem(const QString& message);
 private:
+    bool eventFilter(QObject* watched,QEvent* event) override;
+    int heldModifiers=0;
     void poll();
     void destroyPreview();
     void* previewNative=nullptr;

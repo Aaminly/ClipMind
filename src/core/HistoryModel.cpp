@@ -1,6 +1,7 @@
 #include "HistoryModel.h"
 #include "platform/DesktopBridge.h"
 #include <QDateTime>
+#include <QKeySequence>
 #include <limits>
 #include <QTimer>
 #include <QSaveFile>
@@ -96,7 +97,7 @@ QString HistoryModel::idAt(int index) const { return index>=0 && index<rows.size
 QString HistoryModel::fullText(const QString& id) { auto c=store.get(id); if(!store.error().isEmpty()) setStatus(store.error()); return c.text; }
 bool HistoryModel::createText(const QString& text,const QString& html) {
     if(text.isEmpty()) { setStatus("请输入内容"); return false; }
-    Clip c; c.text=text; c.title=text.simplified().left(100); c.source="AIClipboard"; c.sourceId="tools.ai.clipboard";
+    Clip c; c.text=text; c.title=text.simplified().left(100); c.source="ClipMind"; c.sourceId="tools.ai.clipboard";
     c.kind=classifyText(text); c.created=QDateTime::currentMSecsSinceEpoch(); c.parts={{{"text/plain",text.toUtf8()}}};
     if(!html.isEmpty()) c.parts[0]["text/html"]=html.toUtf8();
     if(store.save(c).isEmpty()) { setStatus(store.error()); return false; }
@@ -110,7 +111,7 @@ bool HistoryModel::removeItem(const QString& id) {return removeItems({id});}
 bool HistoryModel::removeItems(const QStringList& ids) {
     if(!store.setDeleted(ids,true)) {setStatus(store.error()); return false;}
     deletedIds.append(ids); emit undoChanged();
-    emit queueChanged(); refresh(); setStatus(QString("已删除 %1 条 · ⌘Z / Ctrl+Z 撤销").arg(ids.size())); return true;
+    emit queueChanged(); refresh(); setStatus(QString("已删除 %1 条 · %2 撤销").arg(ids.size()).arg(QKeySequence("Ctrl+Z").toString(QKeySequence::NativeText))); return true;
 }
 bool HistoryModel::reorderBoards(const QStringList& ids) {
     if(!store.reorderBoards(ids)) {setStatus(store.error()); return false;} emit boardsChanged(); return true;

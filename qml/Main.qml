@@ -6,7 +6,7 @@ import QtQuick.Dialogs
 
 ApplicationWindow {
     id: root
-    title: "AIClipboard"
+    title: "ClipMind"
     width: 1261; height: 324
     readonly property real designScale: 280 / 438
     visible: false
@@ -17,8 +17,8 @@ ApplicationWindow {
     readonly property bool dark: preferences.values.theme === "dark" || (preferences.values.theme === "system" && systemPalette.window.hslLightness < 0.5)
     readonly property color surface: dark ? "#18131820" : "transparent"
     readonly property color card: dark ? "#1d1d1f" : "#ffffff"
-    readonly property color ink: dark ? "#f5f5f7" : "#242426"
-    readonly property color muted: dark ? "#ababaf" : "#76767b"
+    readonly property color ink: dark ? "#f5f5f7" : "#1c222b"
+    readonly property color muted: dark ? "#ababaf" : "#414750"
     readonly property color line: dark ? "#515154" : "#d2d2d5"
     readonly property color accent: "#3898ff"
     readonly property string selectedId: { const revision = history.total; return history.idAt(cards.currentIndex) }
@@ -62,6 +62,10 @@ ApplicationWindow {
     }
     property bool searching: false
     property bool pendingSearchPaste: false
+    readonly property bool quickPasteHeld: visible && !panelClosing && desktop && Boolean(desktop.keyboardModifiers & preferences.values.quickPasteModifier)
+    Component.onCompleted: if(desktop) desktop.trackKeyboardModifiers(root)
+    signal quickPasteRequested(int index,bool plain)
+    onQuickPasteRequested: function(index,plain) { history.pasteItems([history.idAt(index)],plain) }
     property string pendingRenameId: ""
     property string menuItemId: ""
     property string menuKind: ""
@@ -142,6 +146,16 @@ ApplicationWindow {
     Shortcut { sequences: [StandardKey.Undo]; enabled: history.canUndo; onActivated: history.undoDelete() }
     Shortcut { sequence: "Ctrl+N"; onActivated: root.editText(false) }
     Shortcut { sequence: "Ctrl+Shift+V"; onActivated: history.paste(root.selectedId,true) }
+    Instantiator {
+        model: 18
+        delegate: Shortcut {
+            required property int index
+            sequence: preferences.keySequence(Qt.Key_1+index%9,preferences.values.quickPasteModifier | (index>=9 ? preferences.values.plainModifier : 0))
+            enabled: root.visible && !root.panelClosing && index%9<cards.count && !boardTabs.editingId && (!root.activeFocusItem || root.activeFocusItem.objectName!=="renameField")
+            autoRepeat: false
+            onActivated: root.quickPasteRequested(index%9,index>=9)
+        }
+    }
     readonly property bool settingsVisible: settingsWindow.visible
     function openSettings() { settingsWindow.show(); settingsWindow.raise(); settingsWindow.requestActivate(); root.dismissPanel() }
     function cycleBoard(direction) {
@@ -168,9 +182,10 @@ ApplicationWindow {
                 id: navigation; objectName: "toolbarControls"; anchors.centerIn: parent; anchors.alignWhenCentered: false; spacing: 8; height: 32
                 TextField {
                     id: search; objectName: "searchField"; width: root.searching ? 180 : 28; height: parent.height
-                    placeholderText: root.searching ? "搜索..." : ""; font.pixelSize: 13; color: root.ink; placeholderTextColor: root.muted
+                    placeholderText: root.searching ? "搜索..." : ""; font.family: systemUiFont.family; font.pixelSize: 13; color: root.ink; placeholderTextColor: root.muted
                     leftPadding: root.searching ? 30 : 28; selectByMouse: true
-                    background: Rectangle { visible: root.searching; radius: height/2; color: root.dark ? "#263c424d" : "#120f253c"; border.width: search.activeFocus ? 1 : 0; border.color: root.accent }
+                    verticalAlignment: TextInput.AlignVCenter; topPadding: 0; bottomPadding: 0
+                    background: Rectangle { visible: root.searching; radius: height/2; color: root.dark ? "#263c424d" : "#14313b48"; border.width: search.activeFocus ? 1 : 0; border.color: root.accent }
                     IconButton { text: "搜索"; padding: 0; icon.source: "icons/search.svg"; x: 6; anchors.verticalCenter: parent.verticalCenter; width: 17; height: width; icon.width: width; icon.height: height; background: null; onClicked: root.openSearch() }
                     onActiveFocusChanged: if(activeFocus) { boardTabs.finishEditing(); root.searching=true }
                     onTextChanged: { root.pendingSearchPaste=false; searchDelay.restart() }
@@ -182,13 +197,21 @@ ApplicationWindow {
                     id: boardTabs; objectName: "boardTabs"; dark: root.dark; unit: root.designScale
                     height: parent.height
                     width: Math.min(implicitWidth,root.width-search.width-navigation.spacing-112)
-                    onManageRequested: function(board) { root.menuBoard=board; boardMenu.popup() }
+                    onManageRequested: function(board,menuX,menuY) { root.menuBoard=board; boardMenu.popup(menuX,menuY) }
                 }
 
             }
-            IconButton { anchors.right: parent.right; anchors.rightMargin: 16; anchors.verticalCenter: parent.verticalCenter; width: 32; height: 32; text: "更多"; icon.width: 18; icon.height: 18; icon.source: "icons/ellipsis.svg"; onClicked: moreMenu.popup() }
+            ToolButton {
+                objectName: "moreButton"
+                anchors.right: parent.right; anchors.rightMargin: 16; anchors.verticalCenter: parent.verticalCenter
+                width: 32; height: 32; text: "更多"; Accessible.name: text
+                display: AbstractButton.IconOnly
+                icon.width: 21; icon.height: 21; icon.source: "icons/gear.svg"; icon.color: root.muted
+                background: Rectangle { color: "transparent"; radius: 6; border.width: parent.visualFocus ? 1 : 0; border.color: root.accent }
+                onClicked: moreMenu.popup()
+            }
             Timer { id: searchDelay; interval: 100; onTriggered: history.query=search.text }
-            Rectangle { anchors.bottom: parent.bottom; x: 8*root.designScale; width: parent.width-16*root.designScale; height: 1; color: root.dark ? "#10ffffff" : "#1070839e" }
+            Rectangle { anchors.bottom: parent.bottom; x: 8*root.designScale; width: parent.width-16*root.designScale; height: 1; color: root.dark ? "#10ffffff" : "#2435404e" }
             Rectangle { visible: history.paused; width: 6; height: 6; radius: 3; color: "#ffbc4a"; x: 18; anchors.verticalCenter: parent.verticalCenter; Accessible.name: "已暂停记录" }
         }
         ListView {
@@ -219,12 +242,7 @@ ApplicationWindow {
             Keys.onSpacePressed: if(root.selectedId) root.previewItem()
             Keys.onDeletePressed: if(root.selectedId) history.removeItems(root.selectedItems())
             Keys.onPressed: function(event) {
-                if(event.key>=Qt.Key_1 && event.key<=Qt.Key_9 && (event.modifiers & preferences.values.quickPasteModifier)) {
-                    const index=event.key-Qt.Key_1
-                    if(index<cards.count) history.pasteItems([history.idAt(index)],Boolean(event.modifiers & preferences.values.plainModifier))
-                    event.accepted=true
-                }
-                else if(event.key===Qt.Key_C && (event.modifiers & Qt.ControlModifier)) { history.copyItems(root.selectedItems()); event.accepted=true }
+                if(event.key===Qt.Key_C && (event.modifiers & Qt.ControlModifier)) { history.copyItems(root.selectedItems()); event.accepted=true }
                 else if(event.text && !(event.modifiers & (Qt.ControlModifier | Qt.AltModifier | Qt.MetaModifier))) { root.openSearch(); search.text+=event.text; event.accepted=true }
             }
             delegate: ClipCard {
@@ -236,6 +254,8 @@ ApplicationWindow {
                 width: 240; height: 240
                 unit: root.designScale; itemSpacing: cards.spacing
                 dark: root.dark; selected: root.selection.length ? root.selection.includes(clipId) : ListView.isCurrentItem
+                quickPasteNumber: index<9 ? index+1 : 0
+                showQuickPaste: root.quickPasteHeld
                 onChosen: function(modifiers) {
                     if(modifiers===Qt.NoModifier && root.selection.length>1 && root.selection.includes(clipId)) {
                         cards.currentIndex=index; cards.forceActiveFocus()
@@ -327,29 +347,9 @@ ApplicationWindow {
         MenuItem { text: "新建文本…"; onTriggered: root.editText(false) }
         MenuItem { text: "新建收藏夹…"; onTriggered: { root.editingBoard=""; boardName.text=""; boardDialog.open() } }
     }
-    Menu {
-        popupType: Popup.Native
-        id: boardMenu
-        MenuItem { text: "重命名…"; onTriggered: Qt.callLater(()=>boardTabs.beginRename(root.menuBoard)) }
-        Menu {
-        popupType: Popup.Native
-            title: "颜色"
-            Repeater {
-                model: ["#ffb638","#4c9aff","#50aa70","#ab7aca","#e2757d"]
-                MenuItem {
-                    required property int index
-                    required property string modelData
-                    text: ["金色","蓝色","绿色","紫色","粉色"][index]
-                    // Native menus load the source image without applying icon.color.
-                    icon.source: "data:image/svg+xml," + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16"><circle cx="8" cy="8" r="6" fill="'+modelData+'"/></svg>')
-                    icon.color: "transparent"
-                    icon.width: 14; icon.height: 14
-                    onTriggered: { for(const b of history.boards) if(b.id===root.menuBoard) history.renameBoard(b.id,b.name,modelData) }
-                }
-            }
-        }
-        MenuItem { text: "移到最前"; onTriggered: { let ids=history.boards.map(b=>b.id).filter(id=>id!==root.menuBoard); ids.unshift(root.menuBoard); history.reorderBoards(ids) } }
-        MenuItem { text: "删除收藏夹（保留记录）"; onTriggered: history.deleteBoard(root.menuBoard) }
+    BoardMenu {
+        id: boardMenu; objectName: "boardMenu"; dark: root.dark; boardId: root.menuBoard
+        onRenameRequested: Qt.callLater(()=>boardTabs.beginRename(root.menuBoard))
     }
     Menu {
         popupType: Popup.Native
@@ -362,7 +362,7 @@ ApplicationWindow {
         popupType: Popup.Native
             title: "粘贴队列 · " + history.queueCount
             MenuItem { text: history.stackRecording ? "停止连续收集" : "开始连续收集"; onTriggered: history.stackRecording=!history.stackRecording }
-            MenuItem { text: "粘贴下一条    Ctrl+Alt+N"; enabled: history.queueCount>0; onTriggered: history.pasteNext() }
+            MenuItem { objectName: "pasteNextAction"; text: "粘贴下一条    "+preferences.shortcutLabel(preferences.values.stackShortcut); enabled: history.queueCount>0; onTriggered: history.pasteNext() }
             MenuItem { text: "反转顺序"; enabled: history.queueCount>1; onTriggered: history.reverseQueue() }
             MenuItem { text: "清空队列"; enabled: history.queueCount>0; onTriggered: history.clearQueue() }
         }
@@ -378,7 +378,7 @@ ApplicationWindow {
                 MenuItem { required property var modelData; text: modelData.name; checkable: true; checked: history.kindFilter===modelData.id; onTriggered: history.kindFilter=modelData.id }
             }
         }
-        MenuItem { text: "收起    Esc"; onTriggered: root.dismissPanel() }
+        MenuItem { text: "收起    "+preferences.shortcutLabel("Esc"); onTriggered: root.dismissPanel() }
     }
     Dialog {
         id: boardDialog; property string boardColor: "#ffb638"; title: root.editingBoard ? "重命名收藏夹" : "新建收藏夹"; anchors.centerIn: parent; width: 320
@@ -387,8 +387,8 @@ ApplicationWindow {
         onAccepted: { if(root.editingBoard) history.renameBoard(root.editingBoard,boardName.text,boardDialog.boardColor); else history.createBoard(boardName.text,"#ffb638") }
         TextField { id: boardName; width: parent.width; placeholderText: "收藏夹名称"; maximumLength: 80; selectByMouse: true; Accessible.name: "收藏夹名称" }
     }
-    FileDialog { id: importDialog; title: "导入 AIClipboard 归档"; nameFilters: ["AIClipboard (*.aiclip)"]; onAccepted: history.importFile(selectedFile) }
-    FileDialog { id: exportDialog; title: "导出 AIClipboard 归档"; fileMode: FileDialog.SaveFile; defaultSuffix: "aiclip"; nameFilters: ["AIClipboard (*.aiclip)"]; onAccepted: history.exportFile(selectedFile) }
+    FileDialog { id: importDialog; title: "导入 ClipMind 归档"; nameFilters: ["ClipMind (*.aiclip)"]; onAccepted: history.importFile(selectedFile) }
+    FileDialog { id: exportDialog; title: "导出 ClipMind 归档"; fileMode: FileDialog.SaveFile; defaultSuffix: "aiclip"; nameFilters: ["ClipMind (*.aiclip)"]; onAccepted: history.exportFile(selectedFile) }
     SettingsWindow { id: settingsWindow; dark: root.dark }
     TextWindow { id: editor; dark: root.dark }
     TextWindow { id: preview; dark: root.dark; readOnly: true }

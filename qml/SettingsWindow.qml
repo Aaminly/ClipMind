@@ -5,7 +5,7 @@ import QtQuick.Layouts
 Window {
     id: root
     width: 680; height: 600; minimumWidth: 680; minimumHeight: 600
-    title: "AIClipboard 设置"; flags: Qt.Window | Qt.FramelessWindowHint
+    title: "ClipMind 设置"; flags: Qt.Window | Qt.FramelessWindowHint
     objectName: "settingsWindow"
     readonly property string uiFont: Qt.platform.os==="osx" ? "PingFang SC" : "Segoe UI"
     property bool nativeGlass: false
@@ -87,7 +87,12 @@ Window {
         }
         RowLayout { id: right; anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter; spacing: 8 }
     }
-    component ActionButton: Button { font.family: root.uiFont; font.pixelSize: 13; implicitHeight: 28; implicitWidth: Math.max(80,implicitContentWidth+28) }
+    component ActionButton: Button {
+        font.family: root.uiFont; font.pixelSize: 13; implicitHeight: 28; implicitWidth: Math.max(80,implicitContentWidth+28)
+        // PingFang glyphs sit above the native label box center on macOS.
+        topPadding: background.contentPadding.top + (Qt.platform.os==="osx" ? 2 : 0)
+        bottomPadding: background.contentPadding.bottom - (Qt.platform.os==="osx" ? 2 : 0)
+    }
     component OptionMenu: ComboBox { implicitWidth: 140; font.family: root.uiFont; font.pixelSize: 13 }
     component Toggle: Switch { padding: 0; scale: Qt.platform.os==="osx" ? 0.64 : 1; transformOrigin: Item.Right; Accessible.name: parent.parent.label || text }
     component Choice: RadioButton { font.family: root.uiFont; font.pixelSize: 13; padding: 0 }
@@ -121,7 +126,11 @@ Window {
                 }
             }
             Item { Layout.fillHeight: true }
-            Text { font.family: root.uiFont; text: "AIClipboard\n本地剪贴板工具"; lineHeightMode: Text.FixedHeight; lineHeight: 18; color: root.muted; font.pixelSize: 11; Layout.margins: 10; Layout.bottomMargin: 16 }
+            RowLayout {
+                spacing: 8; Layout.margins: 10; Layout.bottomMargin: 16
+                Image { objectName: "brandLogo"; source: "qrc:/brand/clipmind-64.png"; sourceSize: Qt.size(64,64); Layout.preferredWidth: 32; Layout.preferredHeight: 32; fillMode: Image.PreserveAspectFit; Accessible.ignored: true }
+                Text { font.family: root.uiFont; text: "ClipMind\n本地剪贴板工具"; lineHeightMode: Text.FixedHeight; lineHeight: 18; color: root.muted; font.pixelSize: 11 }
+            }
         }
     }
     ScrollView {
@@ -151,7 +160,7 @@ Window {
                 Text { font.family: root.uiFont; x: 10; y: 174; text: "粘贴项目"; font.pixelSize: 12; font.weight: Font.DemiBold; color: root.dark ? "#c5c8d0" : root.muted }
                 Rectangle {
                     y: 202; width: parent.width; height: 166; radius: 10; color: generalGroup.color; border.color: generalGroup.border.color
-                    Choice { x: 12; y: 4; text: "到当前活动应用"; checked: preferences.values.destination==="application"; onClicked: preferences.setValue("destination","application") }
+                    Choice { x: 12; y: 12; text: "到当前活动应用"; checked: preferences.values.destination==="application"; onClicked: preferences.setValue("destination","application") }
                     Text { font.family: root.uiFont; x: 34; y: 37; text: "将选定内容直接粘贴到你正在使用的应用。"; font.pixelSize: 11; color: root.muted }
                     Choice { x: 12; y: 67; text: "到剪贴板"; checked: preferences.values.destination==="clipboard"; onClicked: preferences.setValue("destination","clipboard") }
                     Text { font.family: root.uiFont; x: 34; y: 98; text: "复制到系统剪贴板，稍后手动粘贴。"; font.pixelSize: 11; color: root.muted }

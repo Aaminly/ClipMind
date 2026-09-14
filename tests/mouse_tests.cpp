@@ -8,6 +8,7 @@
 #include <QQuickWindow>
 #include <QQuickItem>
 #include <QQuickStyle>
+#include <QStyleHints>
 #include <QWheelEvent>
 #include <QMimeData>
 #include <QQuickImageProvider>
@@ -16,11 +17,13 @@
 #include <QDropEvent>
 #include "core/HistoryModel.h"
 #include "core/AppSettings.h"
+#include "platform/DesktopBridge.h"
 class MouseTests : public QObject {
     Q_OBJECT
     QTemporaryDir temp;
     std::unique_ptr<HistoryModel> history;
     std::unique_ptr<AppSettings> settings;
+    std::unique_ptr<DesktopBridge> desktop;
     std::unique_ptr<QQmlApplicationEngine> engine;
     QQuickWindow* window=nullptr;
     QQuickItem* list=nullptr;
@@ -51,12 +54,13 @@ private slots:
         history=std::make_unique<HistoryModel>(":memory:",nullptr);
         for(int i=0;i<30;i++) QVERIFY(history->createText(QString("Mouse test record %1").arg(i)));
         settings=std::make_unique<AppSettings>(temp.filePath("settings.ini"));
+        desktop=std::make_unique<DesktopBridge>();
         engine=std::make_unique<QQmlApplicationEngine>();
         engine->rootContext()->setContextProperty("systemUiFont",QFontDatabase::systemFont(QFontDatabase::GeneralFont));
         engine->rootContext()->setContextProperty("history",history.get());
         engine->rootContext()->setContextProperty("preferences",settings.get());
-        engine->rootContext()->setContextProperty("desktop",static_cast<QObject*>(nullptr));
-        engine->rootContext()->setContextProperty("mcpCommand",QString("/Applications/AIClipboard.app/Contents/MacOS/AIClipboardMCP"));
+        engine->rootContext()->setContextProperty("desktop",desktop.get());
+        engine->rootContext()->setContextProperty("mcpCommand",QString("/Applications/ClipMind.app/Contents/MacOS/AIClipboardMCP"));
         engine->load(QUrl::fromLocalFile(QStringLiteral(CLIPBOARD_QML_DIR "/Main.qml")));
         QVERIFY(!engine->rootObjects().isEmpty());
         window=qobject_cast<QQuickWindow*>(engine->rootObjects().first()); QVERIFY(window);
@@ -64,7 +68,66 @@ private slots:
         list=window->findChild<QQuickItem*>("historyList"); QVERIFY(list);
         QTRY_VERIFY(tile(2)); QTest::qWait(30);
     }
-    void cleanup() {engine.reset();settings.reset();history.reset();}
+    void cleanup() {engine.reset();settings.reset();history.reset();desktop.reset();}
+    void quickPasteBadgesFollowHeldModifierAndWindowVisibility() {
+        auto* badge=tile(0)->findChild<QQuickItem*>("quickPasteBadge"); QVERIFY(badge);
+        list->forceActiveFocus(); QVERIFY(!badge->isVisible());
+        for(const auto& theme:{QString("dark"),QString("light")}) {
+            QVERIFY(settings->setValue("theme",theme));
+            QTest::keyPress(window,Qt::Key_Control);
+            QTRY_VERIFY(badge->isVisible());
+            QCOMPARE(tile(0)->property("quickPasteNumber").toInt(),1);
+            QCOMPARE(tile(2)->property("quickPasteNumber").toInt(),3);
+            if(auto path=qEnvironmentVariable("CLIPBOARD_QUICK_PASTE_CAPTURE"); !path.isEmpty()) {
+                QTest::qWait(50); QVERIFY(window->grabWindow().save(path+"-"+theme+".png"));
+            }
+            QTest::keyRelease(window,Qt::Key_Control); QTRY_VERIFY(!badge->isVisible());
+            QKeyEvent lateRelease(QEvent::KeyRelease,Qt::Key_1,Qt::ControlModifier);
+            QCoreApplication::sendEvent(window,&lateRelease);
+            QVERIFY(!badge->isVisible());
+        }
+        QTest::keyPress(window,Qt::Key_Control); QTRY_VERIFY(badge->isVisible());
+        window->hide(); window->show(); QTRY_VERIFY(!badge->isVisible());
+        QTest::keyRelease(window,Qt::Key_Control);
+        QVERIFY(settings->setValue("quickPasteModifier",int(Qt::AltModifier)));
+        QTest::keyPress(window,Qt::Key_Control); QVERIFY(!badge->isVisible()); QTest::keyRelease(window,Qt::Key_Control);
+        QTest::keyPress(window,Qt::Key_Alt); QTRY_VERIFY(badge->isVisible()); QTest::keyRelease(window,Qt::Key_Alt);
+        QVERIFY(settings->setValue("quickPasteModifier",int(Qt::ControlModifier)));
+    }
+    void quickPasteWorksFromSearchAndUsesFilteredList() {
+        QVERIFY(QMetaObject::invokeMethod(window,"openSearch"));
+        auto* search=named("searchField"); QVERIFY(search->hasActiveFocus());
+        QSignalSpy requested(window,SIGNAL(quickPasteRequested(int,bool))); QVERIFY(requested.isValid());
+        QTest::keyClick(window,Qt::Key_2,Qt::ControlModifier);
+        QTRY_COMPARE(requested.count(),1);
+        QCOMPARE(requested.takeFirst(),QVariantList({1,false}));
+        QTest::keyClick(window,Qt::Key_3,Qt::ControlModifier|Qt::ShiftModifier);
+        QTRY_COMPARE(requested.count(),1);
+        QCOMPARE(requested.takeFirst(),QVariantList({2,true}));
+        search->setProperty("text","record 29"); QTRY_COMPARE(history->rowCount(),1);
+        QTest::keyClick(window,Qt::Key_2,Qt::ControlModifier); QCOMPARE(requested.count(),0);
+        QTest::keyClick(window,Qt::Key_1,Qt::ControlModifier); QTRY_COMPARE(requested.count(),1);
+        QCOMPARE(requested.takeFirst(),QVariantList({0,false}));
+        QTest::keyClick(window,Qt::Key_1); QCOMPARE(requested.count(),0);
+    }
+    void shortcutHintsUseCurrentPlatformAndSavedBinding() {
+        QVERIFY(history->removeItems({history->idAt(0)}));
+        QVERIFY(!history->status().contains(" / "));
+        QVERIFY(history->status().contains(QKeySequence("Ctrl+Z").toString(QKeySequence::NativeText)));
+        QVERIFY(settings->setValue("stackShortcut","Alt+K"));
+        auto* next=window->findChild<QObject*>("pasteNextAction"); QVERIFY(next);
+        QVERIFY(next->property("text").toString().contains(QKeySequence("Alt+K").toString(QKeySequence::NativeText)));
+        QVERIFY(settings->setValue("stackShortcut","Ctrl+Alt+N"));
+    }
+    void brandLogoLoadsInBothThemes() {
+        auto* logo=window->findChild<QQuickItem*>("brandLogo"); QVERIFY(logo);
+        for(const auto& theme:{QString("dark"),QString("light")}) {
+            QVERIFY(settings->setValue("theme",theme));
+            QCOMPARE(logo->property("status").toInt(),1);
+            QCOMPARE(logo->width(),32.0);
+            QCOMPARE(window->title(),QString("ClipMind"));
+        }
+    }
     void imageCardsHaveThumbnailsWithoutTypeLabels() {
         class PreviewProvider:public QQuickImageProvider {
         public:
@@ -148,6 +211,57 @@ private slots:
         window->setWidth(1261);QTest::qWait(30);
         QCOMPARE(tile(0)->size(),QSizeF(240,240));
         QCOMPARE(window->property("designScale").toDouble(),fontScale);
+    }
+    void boardMenuColorRowChangesColorAndKeepsSelection() {
+        const auto id=history->createBoard("Color test","#50aa70");
+        window->setProperty("menuBoard",id);
+        auto* menu=window->findChild<QObject*>("boardMenu"); QVERIFY(menu);
+        window->setWidth(1261); QTest::qWait(30);
+        auto* tab=named("boardTab_"+id); QVERIFY(tab);
+        QTest::mouseClick(window,Qt::RightButton,Qt::NoModifier,tab->mapToScene(QPointF(tab->width()/2,tab->height()/2)).toPoint());
+        QTRY_VERIFY(menu->property("visible").toBool());
+        QCOMPARE(menu->property("x").toDouble(),tab->mapToScene(QPointF(0,tab->height())).x());
+        QCOMPARE(menu->property("y").toDouble(),tab->mapToScene(QPointF(0,tab->height())).y());
+        QTest::qWait(100);
+        auto findColor=[&](auto&& self,QQuickItem* item,const QString& name)->QQuickItem* {
+            if(item->objectName()==name) return item;
+            for(auto* child:item->childItems()) if(auto* found=self(self,child,name)) return found;
+            return nullptr;
+        };
+        auto* content=menu->property("contentItem").value<QQuickItem*>(); QVERIFY(content);
+        auto* green=findColor(findColor,content,"boardColor_绿色"); QVERIFY(green);
+        auto* blue=findColor(findColor,content,"boardColor_蓝色"); QVERIFY(blue);
+        QVERIFY(green->property("checked").toBool());
+        for(const auto& theme:{QString("dark"),QString("light")}) {
+            QVERIFY(settings->setValue("theme",theme));
+            QVERIFY(QMetaObject::invokeMethod(menu,"open")); QTest::qWait(100);
+            QVERIFY(blue->window()); QVERIFY(blue->isVisible());
+            if(auto path=qEnvironmentVariable("CLIPBOARD_BOARD_MENU_CAPTURE"); !path.isEmpty())
+                QVERIFY(blue->window()->grabWindow().save(path+"-"+theme+".png"));
+            QTest::mouseClick(blue->window(),Qt::LeftButton,Qt::NoModifier,blue->mapToScene(QPointF(blue->width()/2,blue->height()/2)).toPoint());
+            QTRY_VERIFY(!menu->property("visible").toBool());
+            QCOMPARE(history->boards().last().toMap().value("name").toString(),QString("Color test"));
+            QCOMPARE(history->boards().last().toMap().value("color").toString(),QString("#5aa9f5"));
+            QVERIFY(blue->property("checked").toBool()); QVERIFY(!green->property("checked").toBool());
+        }
+    }
+    void searchTextIsVerticallyCentered() {
+        QVERIFY(QMetaObject::invokeMethod(window,"openSearch"));
+        auto* search=named("searchField"); QVERIFY(search);
+        search->setProperty("text",QStringLiteral("精修图形"));
+        QTest::qWait(50);
+        const auto glyphs=QFontMetricsF(search->property("font").value<QFont>()).tightBoundingRect(search->property("text").toString());
+        const auto textCenter=search->property("baselineOffset").toDouble()+glyphs.center().y();
+        // The offscreen platform substitutes its own system font; check optical alignment on the native platform.
+        if(QGuiApplication::platformName()!="offscreen")
+            QVERIFY2(qAbs(textCenter-search->height()/2)<=1,qPrintable(QString("Text center %1, field center %2").arg(textCenter).arg(search->height()/2)));
+        QCOMPARE(search->property("font").value<QFont>().family(),QFontDatabase::systemFont(QFontDatabase::GeneralFont).family());
+        QVERIFY(qAbs(search->property("cursorRectangle").toRectF().center().y()-search->height()/2)<=1);
+        if(auto target=qEnvironmentVariable("CLIPBOARD_SEARCH_CAPTURE"); !target.isEmpty())
+            for(const auto& theme:{QString("dark"),QString("light")}) {
+                QVERIFY(settings->setValue("theme",theme)); QTest::qWait(50);
+                QVERIFY(window->grabWindow().save(target+"-"+theme+".png"));
+            }
     }
     void searchLosesFocusOnOutsideClick() {
         const auto board=history->createBoard("Focus target","#4c9aff");
@@ -378,9 +492,13 @@ private slots:
         QVERIFY(settings->setValues({{"launchAtLogin",true},{"backgroundCapture",true},{"soundEnabled",false}}));
         view->setProperty("dark",true); QTest::qWait(40);
         if(auto target=qEnvironmentVariable("CLIPBOARD_SETTINGS_CAPTURE"); !target.isEmpty()) {
+            const auto scheme=QGuiApplication::styleHints()->colorScheme();
+            QGuiApplication::styleHints()->setColorScheme(Qt::ColorScheme::Dark); QTest::qWait(100);
             QVERIFY(view->grabWindow().save(target));
             for(int page=1;page<4;++page) {view->setProperty("page",page); QTest::qWait(40);QVERIFY(view->grabWindow().save(target+QString("-page%1.png").arg(page)));}
-            view->setProperty("dark",false);view->setProperty("page",0);QTest::qWait(40);QVERIFY(view->grabWindow().save(target+"-light.png"));
+            QGuiApplication::styleHints()->setColorScheme(Qt::ColorScheme::Light);
+            view->setProperty("dark",false);view->setProperty("page",0);QTest::qWait(100);QVERIFY(view->grabWindow().save(target+"-light.png"));
+            QGuiApplication::styleHints()->setColorScheme(scheme);
         }
     }
     void qmlExcludedAppArrayIsAccepted() {
@@ -496,5 +614,11 @@ QQuickStyle::setStyle("macOS");
 #else
 QQuickStyle::setStyle("Windows");
 #endif
- QApplication app(argc,argv); MouseTests tests; return QTest::qExec(&tests,argc,argv);}
+ QApplication app(argc,argv);
+#ifdef Q_OS_MACOS
+ app.setFont(QFont("Helvetica Neue"));
+#else
+ app.setFont(QFont("Segoe UI"));
+#endif
+ MouseTests tests; return QTest::qExec(&tests,argc,argv);}
 #include "mouse_tests.moc"

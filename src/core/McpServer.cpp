@@ -25,7 +25,7 @@ QJsonObject McpServer::request(const QJsonObject& message) {
         if(QJsonDocument(response).toJson(QJsonDocument::Compact).size()>1024*1024) return error(-32603,"Encoded response exceeds 1 MiB; request fewer or smaller records");
         return response;
     };
-    const QJsonObject info{{"name","AIClipboard"},{"version","0.2.0"}};
+    const QJsonObject info{{"name","ClipMind"},{"version","0.2.0"}};
     if(method=="server/discover") return reply({{"supportedVersions",QJsonArray{"2026-07-28","2025-11-25"}},{"capabilities",QJsonObject{{"tools",QJsonObject{}}}},{"_meta",QJsonObject{{"io.modelcontextprotocol/serverInfo",info}}}},true);
     if(method=="initialize") {
         if(params.value("protocolVersion")!="2025-11-25") return error(-32602,"Supported legacy version: 2025-11-25");
@@ -35,7 +35,7 @@ QJsonObject McpServer::request(const QJsonObject& message) {
     if(modern && ((meta.contains("io.modelcontextprotocol/clientInfo") && !meta.value("io.modelcontextprotocol/clientInfo").isObject()) || !meta.value("io.modelcontextprotocol/clientCapabilities").isObject())) return error(-32602,"Invalid client metadata");
     if(method=="ping") return reply({});
     AppSettings settings(directory+"/settings.ini"); const auto access=settings.values().value("mcpAccess").toString();
-    if(access=="disabled") return error(-32001,"MCP access is disabled in AIClipboard settings");
+    if(access=="disabled") return error(-32001,"MCP access is disabled in ClipMind settings");
     auto tool=[](const QString& name,const QString& description,QJsonObject properties,QJsonArray required={}) {
         return QJsonObject{{"name",name},{"description",description},{"inputSchema",QJsonObject{{"type","object"},{"properties",properties},{"required",required},{"additionalProperties",false}}},{"annotations",QJsonObject{{"readOnlyHint",name!="clipboard_create_text"},{"destructiveHint",false},{"openWorldHint",false}}}};
     };

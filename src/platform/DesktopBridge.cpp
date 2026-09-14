@@ -3,6 +3,41 @@
 #include <QClipboard>
 #include <QWindow>
 #include <QScreen>
+#include <QKeyEvent>
+
+void DesktopBridge::trackKeyboardModifiers(QWindow* window) {
+    if(window) window->installEventFilter(this);
+}
+
+bool DesktopBridge::eventFilter(QObject* watched,QEvent* event) {
+    int next=heldModifiers;
+    switch(event->type()) {
+    case QEvent::KeyPress:
+    case QEvent::KeyRelease:
+    case QEvent::ShortcutOverride: {
+        const auto* key=static_cast<QKeyEvent*>(event);
+        // A late number-key release can still carry the modifier's old flags.
+        if(event->type()!=QEvent::KeyRelease) next=int(key->modifiers());
+        int modifier=0;
+        switch(key->key()) {
+        case Qt::Key_Control: modifier=Qt::ControlModifier; break;
+        case Qt::Key_Meta: modifier=Qt::MetaModifier; break;
+        case Qt::Key_Alt: modifier=Qt::AltModifier; break;
+        case Qt::Key_Shift: modifier=Qt::ShiftModifier; break;
+        }
+        if(event->type()==QEvent::KeyRelease) next&=~modifier; else next|=modifier;
+        break;
+    }
+    case QEvent::Show:
+    case QEvent::WindowActivate: next=int(QGuiApplication::queryKeyboardModifiers()); break;
+    case QEvent::Hide:
+    case QEvent::WindowDeactivate: next=0; break;
+    default: break;
+    }
+    if(next!=heldModifiers) {heldModifiers=next; emit keyboardModifiersChanged();}
+    return QObject::eventFilter(watched,event);
+}
+
 void DesktopBridge::keepWindowOnScreen(QWindow* window) {
     if(!window || !window->screen()) return;
     const auto area=window->screen()->availableGeometry();

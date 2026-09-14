@@ -123,7 +123,7 @@ void DesktopBridge::poll() {
         if(paused || (!backgroundCapture && !captureActive)) return;
         if (@available(macOS 15.4, *)) {
             if(board.accessBehavior==NSPasteboardAccessBehaviorAlwaysDeny) {
-                emit problem("系统已禁止读取剪贴板，请在系统设置中检查 AIClipboard 的剪贴板权限"); return;
+                emit problem("系统已禁止读取剪贴板，请在系统设置中检查 ClipMind 的剪贴板权限"); return;
             }
         }
         auto* app=NSWorkspace.sharedWorkspace.frontmostApplication;
@@ -167,7 +167,7 @@ bool DesktopBridge::write(const Clip& clip,bool plain) {
 }
 bool DesktopBridge::canPaste() {
     error.clear(); auto* s=static_cast<MacState*>(native);
-    if(!AXIsProcessTrusted()) { error="直接粘贴需要在系统设置 → 隐私与安全性 → 辅助功能中允许 AIClipboard；也可使用“复制”"; return false; }
+    if(!AXIsProcessTrusted()) { error="直接粘贴需要在系统设置 → 隐私与安全性 → 辅助功能中允许 ClipMind；也可使用“复制”"; return false; }
     auto* target=[NSRunningApplication runningApplicationWithProcessIdentifier:s->target];
     if(!target || target.terminated) { error="没有可返回的应用，请从目标应用用快捷键呼出"; return false; }
     return true;
@@ -395,7 +395,7 @@ bool DesktopBridge::setLaunchAtLogin(bool enabled) {
         NSError* failure=nil;
         bool ok=enabled ? [SMAppService.mainAppService registerAndReturnError:&failure] : [SMAppService.mainAppService unregisterAndReturnError:&failure];
         if(!ok) {error=string(failure.localizedDescription); return false;}
-        if(enabled && !launchAtLogin()) {error="请在系统设置 → 通用 → 登录项中允许 AIClipboard，然后重新打开设置查看状态"; return false;}
+        if(enabled && !launchAtLogin()) {error="请在系统设置 → 通用 → 登录项中允许 ClipMind，然后重新打开设置查看状态"; return false;}
         return true;
     }
     error="登录启动需要 macOS 13 或更新版本"; return false;

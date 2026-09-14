@@ -17,6 +17,8 @@ Item {
     property bool dark: false
     property bool selected: false
     property bool renaming: false
+    property int quickPasteNumber: 0
+    property bool showQuickPaste: false
     function beginRename() { renameField.text=tile.title; renaming=true; renameField.forceActiveFocus(); renameField.selectAll() }
     function saveRename() { if(!renaming) return; if(history.renameItem(clipId,renameField.text)) renaming=false }
 
@@ -41,7 +43,7 @@ Item {
             .replace(/\n/g,"<br>")
     }
     readonly property color ink: dark ? "#f5f5f7" : "#101216"
-    readonly property color secondary: dark ? "#c9cbd1" : "#444b56"
+    readonly property color secondary: dark ? "#c9cbd1" : "#303844"
     Accessible.role: renaming ? Accessible.Grouping : Accessible.Button
     Accessible.selected: tile.selected
     Accessible.name: title + "，" + sourceApp + (pinned ? "，已收藏" : "")
@@ -49,14 +51,14 @@ Item {
     TapHandler { enabled: !tile.renaming; onTapped: tile.chosen(point.modifiers); onDoubleTapped: tile.activated() }
     DragHandler { enabled: !tile.renaming && history.draggedIds.length===0; target: null; onActiveChanged: if(active) tile.dragRequested() }
     TapHandler { acceptedButtons: Qt.RightButton; onTapped: tile.contextRequested() }
-    Rectangle { anchors.fill: parent; radius: 12*tile.unit; color: tile.selected ? (tile.dark ? "#2e629be8" : "#224c91e8") : "transparent" }
-    Rectangle { objectName: "cardDivider"; x: parent.width+tile.itemSpacing/2-width/2; anchors.verticalCenter: parent.verticalCenter; height: parent.height-28*tile.unit; width: 1; color: tile.dark ? "#12ffffff" : "#147383a0" }
+    Rectangle { anchors.fill: parent; radius: 12*tile.unit; color: tile.selected ? (tile.dark ? "#2e629be8" : "#302f6fb3") : "transparent" }
+    Rectangle { objectName: "cardDivider"; x: parent.width+tile.itemSpacing/2-width/2; anchors.verticalCenter: parent.verticalCenter; height: parent.height-28*tile.unit; width: 1; color: tile.dark ? "#12ffffff" : "#2e35404e" }
     Item {
         id: byline; objectName: "sourceByline"; x: tile.horizontalInset; y: 20*tile.unit; width: parent.width-2*tile.horizontalInset; height: 36*tile.unit
-        Image { id: appIcon; width: 34*tile.unit; height: width; anchors.verticalCenter: parent.verticalCenter; source: tile.sourceId && tile.sourceId!=="tools.ai.clipboard" ? "image://sources/"+encodeURIComponent(tile.sourceId) : ""; sourceSize: Qt.size(80,80); fillMode: Image.PreserveAspectFit }
+        Image { id: appIcon; width: 34*tile.unit; height: width; anchors.verticalCenter: parent.verticalCenter; source: tile.sourceId==="tools.ai.clipboard" ? "qrc:/brand/clipmind-64.png" : tile.sourceId ? "image://sources/"+encodeURIComponent(tile.sourceId) : ""; sourceSize: Qt.size(80,80); fillMode: Image.PreserveAspectFit }
         Rectangle { visible: appIcon.status!==Image.Ready; width: appIcon.width; height: width; radius: 6*tile.unit; color: tile.dark ? "#404753" : "#f2f3f6"; Text { anchors.centerIn: parent; text: "≡"; color: tile.secondary; font.pixelSize: 28*tile.unit } }
-        Text { x: 46*tile.unit; width: Math.max(0,parent.width-time.width-x-12*tile.unit); anchors.verticalCenter: parent.verticalCenter; text: tile.sourceApp || "文本"; color: tile.secondary; font.pixelSize: 18*tile.unit; elide: Text.ElideRight; textFormat: Text.PlainText }
-        Text { id: time; anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter; text: tile.timeLabel; opacity: 0.72; color: tile.secondary; font.pixelSize: 18*tile.unit }
+        Text { x: 46*tile.unit; width: Math.max(0,parent.width-time.width-x-12*tile.unit); anchors.verticalCenter: parent.verticalCenter; text: tile.sourceId==="tools.ai.clipboard" ? "ClipMind" : tile.sourceApp || "文本"; color: tile.secondary; font.pixelSize: 18*tile.unit; elide: Text.ElideRight; textFormat: Text.PlainText }
+        Text { id: time; anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter; text: tile.timeLabel; opacity: tile.dark ? 0.72 : 1; color: tile.secondary; font.pixelSize: 18*tile.unit }
     }
     Item {
         objectName: "cardContent"; x: tile.horizontalInset; y: 77*tile.unit; width: parent.width-2*tile.horizontalInset; height: parent.height-y-61*tile.unit; clip: true
@@ -91,4 +93,15 @@ Item {
         }
     }
     Text { objectName: "clipMetadata"; visible: (tile.kind!=="image" && !(tile.kind==="file" && thumbnail.status===Image.Ready)) || tile.dimensions.length>0; x: tile.horizontalInset; anchors.bottom: parent.bottom; anchors.bottomMargin: 25*tile.unit; text: (tile.kind==="image" || tile.kind==="file") && thumbnail.status===Image.Ready ? tile.dimensions : tile.codeSnippet ? tile.preview.split("\n").length+" 行代码" : tile.kind==="file" ? tile.displayTitle.split(".").pop().toUpperCase() : tile.preview.length+(tile.preview.length>=1200 ? "+" : "")+" 个字符"; font.pixelSize: 18*tile.unit; color: tile.secondary }
+    Rectangle {
+        objectName: "quickPasteBadge"
+        visible: tile.showQuickPaste && tile.quickPasteNumber>0 && !tile.renaming
+        anchors.right: parent.right; anchors.rightMargin: tile.horizontalInset
+        anchors.bottom: parent.bottom; anchors.bottomMargin: 21*tile.unit
+        width: 18; height: 18; radius: 4
+        color: "#252729"
+        Text { anchors.centerIn: parent; text: tile.quickPasteNumber; color: "#cccccc"; font.pixelSize: 11; font.weight: Font.Medium }
+        Accessible.role: Accessible.StaticText
+        Accessible.name: "快速粘贴 "+tile.quickPasteNumber
+    }
 }

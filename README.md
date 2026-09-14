@@ -1,10 +1,10 @@
-# AIClipboard
+# ClipMind
 
 Qt Quick/QML 界面、C++ 数据核心，macOS / Windows 分别接原生系统 API。代码位于 AITools 多工具目录的 `clipboard/`。完整 Paste 功能对等仍在进行中，当前不是最终发布版。
 
 ## 使用
 
-macOS 开发包：`dist/AIClipboard.app`。默认 Control+Option+V 呼出底部卡片带，现有 Paste 的 Option+C 不变；可在设置中调整，冲突时保留原快捷键。
+macOS 开发包：`dist/ClipMind.app`。默认 Control+Option+V 呼出底部卡片带，现有 Paste 的 Option+C 不变；可在设置中调整，冲突时保留原快捷键。
 
 - 点击选卡，方向键切换，空格预览，回车或双击粘贴，Esc 收起。Mac 直接粘贴需要用户授予辅助功能权限；权限后的真实目标应用验收尚未完成。
 - 搜索入口默认收起。右键菜单包含复制、纯文本、编辑、OCR、收藏夹、队列和删除，主界面不再铺满操作按钮。
@@ -64,3 +64,7 @@ stdio 每行一个 JSON-RPC 对象，单请求上限 1 MiB，最终编码响应�
 文件记录保存引用而非文件备份。来源是采集时前台应用推断，快速切换时可能误归属。机密/临时剪贴板标记、常见密码应用及自定义应用排除生效，但无法识别所有未标记密码。
 
 当前验证与未完成范围分别见 [VALIDATION](docs/VALIDATION.md) 和 [ROADMAP](docs/ROADMAP.md)。
+
+## 品牌资源
+
+`assets/brand/` 保存定稿 PNG、macOS ICNS、Windows ICO 与菜单栏单色图标。主程序为 `ClipMind` / `ClipMind.exe`。为兼容已有历史、设置和客户端，数据目录 `AITools/AIClipboard`、应用 ID `tools.ai.clipboard`、`.aiclip` 归档格式及 `AIClipboardMCP` 辅助程序名称保留。

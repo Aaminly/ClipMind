@@ -48,6 +48,8 @@ DesktopBridge::~DesktopBridge() {
     s->shareManager=nullptr; if(s->shareApartment) winrt::uninit_apartment(); delete s;
 }
 void DesktopBridge::start() {
+    // Refresh an existing login entry after the executable is renamed in place.
+    if(launchAtLogin() && !setLaunchAtLogin(true)) emit problem(error);
     auto* s=static_cast<WinState*>(native); s->bridge=this;
     WNDCLASSW wc={}; wc.lpfnWndProc=windowProc; wc.hInstance=GetModuleHandle(nullptr); wc.lpszClassName=L"AIClipboardListener";
     RegisterClassW(&wc);
@@ -180,7 +182,7 @@ static winrt::fire_and_forget fillShare(winrt::Windows::ApplicationModel::DataTr
     try {
         auto mime=portableMime(clip);
         if(!mime) throw winrt::hresult_error(E_INVALIDARG,L"此格式组合无法完整分享，请分别选择");
-        auto data=request.Data(); data.Properties().Title(L"AIClipboard");
+        auto data=request.Data(); data.Properties().Title(L"ClipMind");
         bool supported=false;
         if(mime->hasText()) {data.SetText(winrt::hstring(mime->text().toStdWString())); supported=true;}
         if(mime->hasHtml()) {data.SetHtmlFormat(HtmlFormatHelper::CreateHtmlFormat(winrt::hstring(mime->html().toStdWString()))); supported=true;}
@@ -231,11 +233,17 @@ QString DesktopBridge::applicationName(const QString& sourceId) const {return QF
 
 bool DesktopBridge::launchAtLogin() const {
     QSettings run("HKEY_CURRENT_USER\\Software\\Microsoft\\Windows\\CurrentVersion\\Run",QSettings::NativeFormat);
-    return run.value("AIClipboard").toString()==QString("\"%1\"").arg(QDir::toNativeSeparators(QCoreApplication::applicationFilePath()));
+    const auto current=QString("\"%1\"").arg(QDir::toNativeSeparators(QCoreApplication::applicationFilePath()));
+    const auto legacy=QString("\"%1\"").arg(QDir::toNativeSeparators(QCoreApplication::applicationDirPath()+"/AIClipboard.exe"));
+    return run.value("ClipMind").toString()==current || run.value("AIClipboard").toString()==current || run.value("AIClipboard").toString()==legacy;
 }
 bool DesktopBridge::setLaunchAtLogin(bool enabled) {
     QSettings run("HKEY_CURRENT_USER\\Software\\Microsoft\\Windows\\CurrentVersion\\Run",QSettings::NativeFormat);
-    if(enabled) run.setValue("AIClipboard",QString("\"%1\"").arg(QDir::toNativeSeparators(QCoreApplication::applicationFilePath()))); else run.remove("AIClipboard");
+    const auto current=QString("\"%1\"").arg(QDir::toNativeSeparators(QCoreApplication::applicationFilePath()));
+    const auto legacy=QString("\"%1\"").arg(QDir::toNativeSeparators(QCoreApplication::applicationDirPath()+"/AIClipboard.exe"));
+    if(enabled) run.setValue("ClipMind",current); else run.remove("ClipMind");
+    // Migrate only this installation's old entry, never another installation.
+    if(run.value("AIClipboard").toString()==current || run.value("AIClipboard").toString()==legacy) run.remove("AIClipboard");
     run.sync(); error=run.status()==QSettings::NoError ? QString() : QStringLiteral("无法保存登录启动设置"); return error.isEmpty();
 }
 void DesktopBridge::playCaptureSound() {MessageBeep(MB_OK);}

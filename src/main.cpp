@@ -21,7 +21,7 @@
 #include <QSystemTrayIcon>
 #include <QMenu>
 #include <QMenuBar>
-#include <QPainter>
+#include <QIcon>
 #include <QScreen>
 #include <QStyleHints>
 #include <QTemporaryDir>
@@ -79,6 +79,10 @@ int main(int argc,char** argv) {
     app.setFont(QFont("Segoe UI"));
 #endif
     app.setOrganizationName("AITools"); app.setApplicationName("AIClipboard"); app.setApplicationVersion("0.1.0");
+    // Keep the storage identity stable for existing history, settings and MCP clients.
+    app.setApplicationDisplayName("ClipMind");
+    const QIcon brandIcon(":/brand/ClipMind.ico");
+    app.setWindowIcon(brandIcon);
     app.setQuitOnLastWindowClosed(false);
     const bool smoke=app.arguments().contains("--smoke-test");
     const bool glassCheck=app.arguments().contains("--glass-check");
@@ -94,7 +98,7 @@ int main(int argc,char** argv) {
     }
 #endif
     QLockFile lock(directory+"/application.lock");
-    if(!lock.tryLock(100)) { qWarning("AIClipboard is already running, use Control+Option+V or the tray icon"); return 2; }
+    if(!lock.tryLock(100)) { qWarning("ClipMind is already running; use your configured shortcut or the tray icon"); return 2; }
     DesktopBridge desktop;
     const QString path=directory+"/history.sqlite";
     HistoryModel history(path,isolated?nullptr:&desktop);startupMark("model_constructed");
@@ -232,15 +236,22 @@ Window {
     editMenu->addAction("粘贴所选记录",window,[window,&history] {QVariant ids; QMetaObject::invokeMethod(window,"selectedItems",Q_RETURN_ARG(QVariant,ids)); history.pasteItems(ids.toStringList());});
     editMenu->addAction("分享所选记录…",window,[window] {QMetaObject::invokeMethod(window,"shareSelection");});
 #endif
-    QPixmap icon(32,32); icon.fill(Qt::transparent);
-    { QPainter painter(&icon); painter.setRenderHint(QPainter::Antialiasing); painter.setPen(QPen(QColor("#8171e9"),2.5)); painter.drawRoundedRect(7,6,18,23,4,4); painter.drawRoundedRect(12,3,8,6,2,2); painter.drawLine(12,15,21,15); painter.drawLine(12,21,19,21); }
-    app.setWindowIcon(QIcon(icon));
-    QSystemTrayIcon tray{QIcon(icon)}; tray.setToolTip("AIClipboard · Ctrl+Alt+V");
-    QMenu menu; menu.addAction("打开剪贴板",&desktop,&DesktopBridge::requestShow);
+    QIcon trayIcon=brandIcon;
+#ifdef Q_OS_MACOS
+    trayIcon=QIcon(":/brand/clipmind-tray.png");
+    trayIcon.setIsMask(true);
+#endif
+    QSystemTrayIcon tray{trayIcon};
+    auto updateTrayTooltip=[&] {
+        tray.setToolTip("ClipMind · "+QKeySequence(preferences.values().value("shortcut").toString()).toString(QKeySequence::NativeText));
+    };
+    updateTrayTooltip();
+    QObject::connect(&preferences,&AppSettings::changed,&tray,updateTrayTooltip);
+    QMenu menu; menu.addAction("打开 ClipMind",&desktop,&DesktopBridge::requestShow);
     auto* pause=menu.addAction("暂停记录"); pause->setCheckable(true);
     QObject::connect(pause,&QAction::toggled,&history,&HistoryModel::setPaused);
     QObject::connect(&history,&HistoryModel::pausedChanged,pause,[&] { pause->setChecked(history.paused()); });
-    menu.addSeparator(); menu.addAction("退出",&app,&QApplication::quit); tray.setContextMenu(&menu);
+    menu.addSeparator(); menu.addAction("退出 ClipMind",&app,&QApplication::quit); tray.setContextMenu(&menu);
     QObject::connect(&tray,&QSystemTrayIcon::activated,&desktop,[&](auto reason){ if(reason==QSystemTrayIcon::Trigger) desktop.requestShow(); });
     if(!isolated) { tray.show(); desktop.start(); if(!desktop.setShortcut(preferences.values().value("stackShortcut").toString(),true)) history.setStatus(desktop.lastError()); if(preferences.values().value("shortcut").toString()!="Ctrl+Alt+V" && !desktop.setShortcut(preferences.values().value("shortcut").toString())) history.setStatus(desktop.lastError()); }
     if(startupProfile) {
@@ -275,7 +286,9 @@ Window {
         const auto blank=rendered.pixelColor(qRound(12*scaleFactor),qRound(20*scaleFactor));
         qInfo()<<"QML backdrop alpha"<<blank.alpha();
         const bool clearBackdrop=window->property("dark").toBool() ? blank.alpha()<40 : blank.alpha()==0;
-        bool ok=clearBackdrop && window->format().alphaBufferSize()>=8 && window->height()==324 && toolbar && controls && list
+        bool ok=app.applicationDisplayName()=="ClipMind" && app.applicationName()=="AIClipboard"
+            && !brandIcon.pixmap(32,32).isNull() && !trayIcon.pixmap(22,22).isNull()
+            && window->title()=="ClipMind" && clearBackdrop && window->format().alphaBufferSize()>=8 && window->height()==324 && toolbar && controls && list
             && qAbs(toolbar->height()-60)<0.01
             && qAbs(controls->x()+controls->width()/2-toolbar->width()/2)<0.01
             && qAbs(list->property("spacing").toDouble()-24)<0.01 && list->height()==240 && window->findChild<QObject*>("shelfToolbar") && !window->findChild<QObject*>("actionFooter") && window->isVisible() && history.rowCount()==2 && window->findChild<QObject*>("historyList") && QMetaObject::invokeMethod(window,"focusSearch");
