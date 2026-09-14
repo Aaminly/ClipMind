@@ -138,8 +138,9 @@ bool HistoryModel::beginPasteClip(const Clip& clip,bool plain,const QString& que
     pastePending=true; emit hideRequested();
     QTimer::singleShot(120,this,[this,queueId,id=clip.id] {
         bool sent=desktop->sendPaste(); pastePending=false;
-        if(sent) { if(!queueId.isEmpty()) { store.queueAction("consume",queueId); emit queueChanged(); } if(!id.isEmpty() && !moveToFront(id)) return; setStatus("已发送粘贴指令"); }
+        if(sent) { if(!queueId.isEmpty()) { store.queueAction("consume",queueId); emit queueChanged(); } if(!id.isEmpty() && !moveToFront(id)) {emit pasteFinished(sent);return;} setStatus("已发送粘贴指令"); }
         else { setStatus(desktop->lastError()); desktop->requestShow(); }
+        emit pasteFinished(sent);
     }); return true;
 }
 bool HistoryModel::paste(const QString& id,bool plain) {
@@ -418,4 +419,16 @@ bool HistoryModel::showPreview(const QString& id,QWindow* window,const QRectF& a
 
 bool HistoryModel::editPreviewImage(const QString& id,bool dark) {
     return desktop && desktop->editPreviewImage(store.get(id),dark);
+}
+
+QVariantList HistoryModel::aiSources(const QStringList& ids) {
+    const auto sources=store.aiSources(ids);if(sources.isEmpty()) setStatus(store.error());return sources;
+}
+bool HistoryModel::useAiResult(const QString& text,bool pasteResult) {
+    if(text.trimmed().isEmpty() || text.toUtf8().size()>2*1024*1024) {setStatus("结果为空或超过 2 MiB，无法使用");return false;}
+    Clip clip;clip.text=text;clip.kind="text";clip.source="ClipMind AI";clip.parts={{{"text/plain",text.toUtf8()}}};
+    if(pasteResult && destination!="clipboard") return beginPasteClip(clip,true);
+    if(!desktop || pastePending) {setStatus("剪贴板不可用或正在粘贴");return false;}
+    if(!desktop->write(clip,true)) {setStatus(desktop->lastError());return false;}
+    setStatus("已复制 AI 结果");return true;
 }

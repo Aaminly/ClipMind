@@ -3,8 +3,10 @@
 #include "core/HistoryModel.h"
 #include "core/ClipboardFormats.h"
 #include "core/AppSettings.h"
+#include "core/AiClient.h"
 #include "platform/DesktopBridge.h"
 #include <QApplication>
+#include <QTranslator>
 #include <QFontDatabase>
 #include <QQmlApplicationEngine>
 #include <QQmlContext>
@@ -36,6 +38,18 @@ static QElapsedTimer startupClock;
 static bool startupProfile=false;
 static void startupMark(const char* stage) {if(startupProfile) qInfo()<<"STARTUP"<<stage<<startupClock.elapsed();}
 
+// The UI is Chinese; translate Qt's native standard buttons as well.
+class StandardButtonTranslator : public QTranslator {
+public:
+    bool isEmpty() const override { return false; }
+    QString translate(const char* context,const char* source,const char*,int) const override {
+        if(QByteArrayView(context)=="QPlatformTheme") {
+            if(QByteArrayView(source)=="OK") return QStringLiteral("确定");
+            if(QByteArrayView(source)=="Cancel") return QStringLiteral("取消");
+        }
+        return {};
+    }
+};
 class SourceIcons : public QQuickImageProvider {
 public:
     SourceIcons():QQuickImageProvider(QQuickImageProvider::Image),cache(100) {}
@@ -73,6 +87,7 @@ int main(int argc,char** argv) {
     QQuickStyle::setStyle("Windows");
 #endif
     QApplication app(argc,argv);startupMark("application");
+    StandardButtonTranslator buttonTranslator;app.installTranslator(&buttonTranslator);
 #ifdef Q_OS_MACOS
     app.setFont(QFont("Helvetica Neue"));
 #else
@@ -121,6 +136,7 @@ int main(int argc,char** argv) {
         }
     }
     AppSettings preferences(directory+"/settings.ini");
+    AiClient aiClient(directory+"/ai.json");
     if(smoke && app.arguments().contains("--light")) preferences.setValue("theme","light");
     if(designPreview) preferences.setValue("theme",app.arguments().contains("--dark")?"dark":"light");
     auto applyTheme=[&] {
@@ -152,6 +168,7 @@ int main(int argc,char** argv) {
         "/AIClipboardMCP"
 #endif
     );
+    engine.rootContext()->setContextProperty("aiClient",&aiClient);
     engine.rootContext()->setContextProperty("history",&history);
     engine.rootContext()->setContextProperty("preferences",&preferences);
     engine.rootContext()->setContextProperty("desktop",isolated ? static_cast<QObject*>(nullptr) : &desktop);
@@ -242,11 +259,6 @@ Window {
     trayIcon.setIsMask(true);
 #endif
     QSystemTrayIcon tray{trayIcon};
-    auto updateTrayTooltip=[&] {
-        tray.setToolTip("ClipMind · "+QKeySequence(preferences.values().value("shortcut").toString()).toString(QKeySequence::NativeText));
-    };
-    updateTrayTooltip();
-    QObject::connect(&preferences,&AppSettings::changed,&tray,updateTrayTooltip);
     QMenu menu; menu.addAction("打开 ClipMind",&desktop,&DesktopBridge::requestShow);
     auto* pause=menu.addAction("暂停记录"); pause->setCheckable(true);
     QObject::connect(pause,&QAction::toggled,&history,&HistoryModel::setPaused);

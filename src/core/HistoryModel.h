@@ -83,6 +83,8 @@ public:
     Q_INVOKABLE bool editPreviewImage(const QString& id,bool dark);
     Q_INVOKABLE bool showPreview(const QString& id,QWindow* window,const QRectF& anchor,bool dark);
     Q_INVOKABLE QString fullText(const QString& id);
+    Q_INVOKABLE QVariantList aiSources(const QStringList& ids);
+    Q_INVOKABLE bool useAiResult(const QString& text,bool paste);
     Q_INVOKABLE bool createText(const QString& text,const QString& html = {});
     Q_INVOKABLE bool togglePin(const QString& id);
     Q_INVOKABLE bool clearHistory();
@@ -98,6 +100,7 @@ public:
     Q_INVOKABLE QString detail(const QString& id);
 signals:
     void itemCaptured();
+    void pasteFinished(bool sent);
     void draggingChanged();
     void loadingChanged();
     void recognizingChanged(); void recognized(const QString& text);

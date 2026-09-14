@@ -60,7 +60,7 @@ ApplicationWindow {
         sharingActive=true
         if(!history.shareItems(root.selectedItems(),root)) sharingActive=false
     }
-    property bool searching: false
+    readonly property bool searching: search.activeFocus || search.text.length>0
     property bool pendingSearchPaste: false
     readonly property bool quickPasteHeld: visible && !panelClosing && desktop && Boolean(desktop.keyboardModifiers & preferences.values.quickPasteModifier)
     Component.onCompleted: if(desktop) desktop.trackKeyboardModifiers(root)
@@ -110,7 +110,7 @@ ApplicationWindow {
         }
         onTapped: function(eventPoint) { boardTabs.finishOutside(eventPoint.scenePosition) }
     }
-    function openSearch() { boardTabs.finishEditing(); searching = true; search.forceActiveFocus() }
+    function openSearch() { boardTabs.finishEditing(); search.forceActiveFocus() }
     function renameItem(id) {
         for(let index=0;index<cards.count;index++) if(history.idAt(index)===id) {
             cards.positionViewAtIndex(index,ListView.Contain)
@@ -141,7 +141,7 @@ ApplicationWindow {
     }
     onVisibleChanged: if(!visible) { boardTabs.finishEditing(); pendingSearchPaste=false; if(desktop) desktop.closePreview() }
     onClosing: function(close) { close.accepted = false; dismissPanel() }
-    Shortcut { sequence: "Escape"; enabled: !boardTabs.editingId; onActivated: { root.pendingSearchPaste=false; if(previewOpened) desktop.closePreview(); else if(searching) { searching=false; search.text=""; cards.forceActiveFocus() } else root.dismissPanel() } }
+    Shortcut { sequence: "Escape"; enabled: !boardTabs.editingId; onActivated: { root.pendingSearchPaste=false; if(previewOpened) desktop.closePreview(); else if(searching) { search.text=""; cards.forceActiveFocus() } else root.dismissPanel() } }
     Shortcut { sequences: [StandardKey.Find]; onActivated: root.openSearch() }
     Shortcut { sequences: [StandardKey.Undo]; enabled: history.canUndo; onActivated: history.undoDelete() }
     Shortcut { sequence: "Ctrl+N"; onActivated: root.editText(false) }
@@ -156,8 +156,25 @@ ApplicationWindow {
             onActivated: root.quickPasteRequested(index%9,index>=9)
         }
     }
-    readonly property bool settingsVisible: settingsWindow.visible
-    function openSettings() { settingsWindow.show(); settingsWindow.raise(); settingsWindow.requestActivate(); root.dismissPanel() }
+    readonly property bool settingsVisible: settingsWindow.visible || aiWindow.visible
+    function openAi(ids) {
+        const sources=history.aiSources(ids)
+        if(!sources.length) return
+        aiWindow.openSources(sources);root.dismissPanel()
+    }
+    property bool returnToAi: false
+    function openSettings() {
+        if(aiWindow.visible) {returnToAi=true;aiWindow.hide()}
+        settingsWindow.show();settingsWindow.raise();settingsWindow.requestActivate();root.dismissPanel()
+    }
+    Connections {
+        target: settingsWindow
+        function onVisibleChanged() {
+            if(!settingsWindow.visible && root.returnToAi) {
+                root.returnToAi=false;aiWindow.show();aiWindow.raise();aiWindow.requestActivate()
+            }
+        }
+    }
     function cycleBoard(direction) {
         const ids=[""].concat(history.boards.map(b=>b.id))
         const index=ids.indexOf(history.boardId)
@@ -169,8 +186,7 @@ ApplicationWindow {
         implicitWidth: 32; implicitHeight: 30
         icon.width: 17; icon.height: 17; icon.color: root.muted
         display: AbstractButton.IconOnly
-        background: Rectangle { radius: 6; color: parent.down ? root.line : parent.hovered ? (root.dark ? "#49494c" : "#dadadd") : "transparent" }
-        ToolTip.visible: hovered; ToolTip.text: text; ToolTip.delay: 700
+        background: Rectangle { radius: 6; color: parent.down ? root.line : "transparent" }
         Accessible.name: text
     }
     Rectangle {
@@ -187,7 +203,7 @@ ApplicationWindow {
                     verticalAlignment: TextInput.AlignVCenter; topPadding: 0; bottomPadding: 0
                     background: Rectangle { visible: root.searching; radius: height/2; color: root.dark ? "#263c424d" : "#14313b48"; border.width: search.activeFocus ? 1 : 0; border.color: root.accent }
                     IconButton { text: "搜索"; padding: 0; icon.source: "icons/search.svg"; x: 6; anchors.verticalCenter: parent.verticalCenter; width: 17; height: width; icon.width: width; icon.height: height; background: null; onClicked: root.openSearch() }
-                    onActiveFocusChanged: if(activeFocus) { boardTabs.finishEditing(); root.searching=true }
+                    onActiveFocusChanged: if(activeFocus) boardTabs.finishEditing()
                     onTextChanged: { root.pendingSearchPaste=false; searchDelay.restart() }
                     onAccepted: root.acceptSearch()
                     Keys.onDownPressed: cards.forceActiveFocus()
@@ -316,6 +332,7 @@ ApplicationWindow {
         }
         onClosed: finishRename()
         MenuItem { text: "粘贴"; onTriggered: history.pasteItems(root.menuIds) }
+        MenuItem { objectName: "aiActionMenu"; text: root.menuIds.length>1 ? "AI 多条合成…" : "AI 粘贴…"; onTriggered: root.openAi(root.menuIds) }
         MenuItem { text: "粘贴为纯文本"; onTriggered: history.pasteItems(root.menuIds,true) }
         MenuItem { text: root.menuIds.length>1 ? "复制所选记录" : "复制"; onTriggered: history.copyItems(root.menuIds) }
         MenuSeparator {}
@@ -390,6 +407,7 @@ ApplicationWindow {
     FileDialog { id: importDialog; title: "导入 ClipMind 归档"; nameFilters: ["ClipMind (*.aiclip)"]; onAccepted: history.importFile(selectedFile) }
     FileDialog { id: exportDialog; title: "导出 ClipMind 归档"; fileMode: FileDialog.SaveFile; defaultSuffix: "aiclip"; nameFilters: ["ClipMind (*.aiclip)"]; onAccepted: history.exportFile(selectedFile) }
     SettingsWindow { id: settingsWindow; dark: root.dark }
+    AiWindow { id: aiWindow; dark: root.dark; onConfigureRequested: {settingsWindow.page=3;root.openSettings()} }
     TextWindow { id: editor; dark: root.dark }
     TextWindow { id: preview; dark: root.dark; readOnly: true }
 }

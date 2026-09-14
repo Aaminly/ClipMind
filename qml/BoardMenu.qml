@@ -56,7 +56,7 @@ Menu {
                 Accessible.name: modelData.name; Accessible.role: Accessible.RadioButton; Accessible.checked: checked
                 background: Rectangle {
                     anchors.centerIn: parent; width: 22; height: 22; radius: 11; color: "transparent"
-                    border.width: parent.checked || parent.visualFocus || parent.hovered ? 1 : 0
+                    border.width: parent.checked || parent.visualFocus ? 1 : 0
                     border.color: menu.dark ? "#92959c" : "#626771"
                 }
                 contentItem: Item { Rectangle { anchors.centerIn: parent; width: 14; height: 14; radius: 7; color: modelData.color } }

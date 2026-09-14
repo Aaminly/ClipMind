@@ -1,3 +1,4 @@
+#include <QScopeGuard>
 #include <QtTest>
 #include <QQmlExpression>
 #include <QApplication>
@@ -17,12 +18,17 @@
 #include <QDropEvent>
 #include "core/HistoryModel.h"
 #include "core/AppSettings.h"
+#include "core/AiClient.h"
+#include <QTcpServer>
+#include <QTcpSocket>
+#include <QClipboard>
 #include "platform/DesktopBridge.h"
 class MouseTests : public QObject {
     Q_OBJECT
     QTemporaryDir temp;
     std::unique_ptr<HistoryModel> history;
     std::unique_ptr<AppSettings> settings;
+    std::unique_ptr<AiClient> ai;
     std::unique_ptr<DesktopBridge> desktop;
     std::unique_ptr<QQmlApplicationEngine> engine;
     QQuickWindow* window=nullptr;
@@ -55,7 +61,9 @@ private slots:
         for(int i=0;i<30;i++) QVERIFY(history->createText(QString("Mouse test record %1").arg(i)));
         settings=std::make_unique<AppSettings>(temp.filePath("settings.ini"));
         desktop=std::make_unique<DesktopBridge>();
+        ai=std::make_unique<AiClient>(temp.filePath("ai.json"));
         engine=std::make_unique<QQmlApplicationEngine>();
+        engine->rootContext()->setContextProperty("aiClient",ai.get());
         engine->rootContext()->setContextProperty("systemUiFont",QFontDatabase::systemFont(QFontDatabase::GeneralFont));
         engine->rootContext()->setContextProperty("history",history.get());
         engine->rootContext()->setContextProperty("preferences",settings.get());
@@ -68,7 +76,112 @@ private slots:
         list=window->findChild<QQuickItem*>("historyList"); QVERIFY(list);
         QTRY_VERIFY(tile(2)); QTest::qWait(30);
     }
-    void cleanup() {engine.reset();settings.reset();history.reset();desktop.reset();}
+    void cleanup() {engine.reset();ai.reset();settings.reset();history.reset();desktop.reset();}
+    void aiWindowGeneratesAndCopiesInBothThemes() {
+        auto previousHistory=std::move(history);
+        history=std::make_unique<HistoryModel>(":memory:",desktop.get());
+        QVERIFY(history->createText("First source"));QVERIFY(history->createText("Second source"));
+        engine->rootContext()->setContextProperty("history",history.get());
+        QTcpServer server;QVERIFY(server.listen(QHostAddress::LocalHost));
+        QVERIFY(ai->saveConfiguration(QString("http://127.0.0.1:%1/v1").arg(server.serverPort()),"test-model",""));
+        for(const auto& theme:{QString("dark"),QString("light")}) {
+            QVERIFY(settings->setValue("theme",theme));
+            qApp->styleHints()->setColorScheme(theme=="dark" ? Qt::ColorScheme::Dark : Qt::ColorScheme::Light);
+            const auto id=history->idAt(0);const auto original=history->fullText(id);
+            QVERIFY(QMetaObject::invokeMethod(window,"openAi",Q_ARG(QVariant,QVariant(QStringList{id,history->idAt(1)}))));
+            auto* aiWindow=window->findChild<QQuickWindow*>("aiWindow");QVERIFY(aiWindow);QTRY_VERIFY(aiWindow->isVisible());
+            QCOMPARE(aiWindow->property("sources").toList().size(),2);
+            auto* generate=aiWindow->findChild<QQuickItem*>("aiGenerate");QVERIFY(generate);
+            auto* output=aiWindow->findChild<QQuickItem*>("aiResult");QVERIFY(output);
+            QVERIFY(QMetaObject::invokeMethod(generate,"clicked"));QTRY_VERIFY(ai->busy());
+            QTRY_VERIFY(server.hasPendingConnections());auto* socket=server.nextPendingConnection();
+            QTRY_VERIFY(socket->bytesAvailable()>0);socket->readAll();
+            QByteArray body=R"({"choices":[{"message":{"content":"Generated result"},"finish_reason":"stop"}]})";
+            socket->write("HTTP/1.1 200 OK\r\nContent-Length: "+QByteArray::number(body.size())+"\r\nConnection: close\r\n\r\n"+body);socket->flush();socket->disconnectFromHost();
+            QTRY_COMPARE(output->property("text").toString(),QString("Generated result"));
+            output->setProperty("text","Edited result");
+            QVERIFY(QMetaObject::invokeMethod(aiWindow,"configureRequested"));
+            auto* settingsWindow=window->findChild<QQuickWindow*>("settingsWindow");QVERIFY(settingsWindow);
+            QTRY_VERIFY(settingsWindow->isVisible());QVERIFY(!aiWindow->isVisible());
+            settingsWindow->hide();QTRY_VERIFY(aiWindow->isVisible());
+            QCOMPARE(output->property("text").toString(),QString("Edited result"));
+            if(auto path=qEnvironmentVariable("CLIPBOARD_AI_CAPTURE"); !path.isEmpty()) {
+                QTest::qWait(100);QVERIFY(aiWindow->grabWindow().save(path+"-"+theme+".png"));
+            }
+            auto* copy=aiWindow->findChild<QQuickItem*>("aiCopy");QVERIFY(copy);QVERIFY(QMetaObject::invokeMethod(copy,"clicked"));
+            QCOMPARE(history->status(),QString("已复制 AI 结果"));
+            if(QGuiApplication::platformName()!="offscreen") QCOMPARE(QGuiApplication::clipboard()->text(),QString("Edited result"));
+            QCOMPARE(history->fullText(id),original);
+            auto* savedName=aiWindow->findChild<QQuickItem*>("aiInstructionName");QVERIFY(savedName);
+            savedName->setProperty("text","test "+theme);
+            auto* save=aiWindow->findChild<QQuickItem*>("aiSaveInstruction");QVERIFY(save);QVERIFY(QMetaObject::invokeMethod(save,"clicked"));
+            AiClient loaded(temp.filePath("ai.json"));QVERIFY(!loaded.instructions().isEmpty());
+            QCOMPARE(loaded.instructions().last().toMap()["name"].toString(),QString("test "+theme));
+            QVERIFY(settings->setValue("destination","clipboard"));history->applyPreferences(settings->values());
+            auto* paste=aiWindow->findChild<QQuickItem*>("aiPaste");QVERIFY(paste);
+            QVERIFY(QMetaObject::invokeMethod(paste,"clicked"));QTRY_VERIFY(!aiWindow->isVisible());
+            QVERIFY(!aiWindow->property("awaitingPaste").toBool());
+            QCOMPARE(history->fullText(id),original);
+        }
+    }
+    void actionButtonLabelsAreVisuallyCentered() {
+        if(QGuiApplication::platformName()=="offscreen") QSKIP("Requires a native painted button bezel");
+        QVERIFY(QMetaObject::invokeMethod(window,"openAi",Q_ARG(QVariant,QVariant(QStringList{history->idAt(0)}))));
+        auto* settingsWindow=window->findChild<QQuickWindow*>("settingsWindow");QVERIFY(settingsWindow);
+        settingsWindow->setProperty("page",3);settingsWindow->show();
+        for(const auto& theme:QStringList{"dark","light"}) {
+            QVERIFY(settings->setValue("theme",theme));
+            qApp->styleHints()->setColorScheme(theme=="dark" ? Qt::ColorScheme::Dark : Qt::ColorScheme::Light);
+            for(const auto& name:QStringList{"aiSettingsButton","aiSourceButton","aiGenerate","aiSaveInstruction","aiCopy","aiSaveConfiguration","copyMcpPath"}) {
+                auto* button=window->findChild<QQuickItem*>(name);QVERIFY(button);
+                for(int state=0;state<3;++state) {
+                    button->setEnabled(state!=1);button->setProperty("down",state==2);QTest::qWait(40);
+                    const auto screenshot=button->window()->grabWindow();const auto dpr=screenshot.devicePixelRatio();
+                    const auto rect=button->mapRectToScene(QRectF(0,0,button->width(),button->height()));
+                    const auto crop=screenshot.copy(QRect(qRound(rect.x()*dpr),qRound(rect.y()*dpr),qRound(rect.width()*dpr),qRound(rect.height()*dpr)));
+                    // Compare painted ink and bezel, not the control box: native top space is transparent.
+                    QMap<QRgb,int> counts;
+                    for(int y=0;y<crop.height();++y) for(int x=0;x<crop.width();++x) ++counts[crop.pixel(x,y)];
+                    QRgb fill=0;int count=0;
+                    for(auto i=counts.begin();i!=counts.end();++i) if(i.value()>count) {count=i.value();fill=i.key();}
+                    QRect bezel,ink;
+                    for(int y=0;y<crop.height();++y) for(int x=0;x<crop.width();++x) {
+                        const auto pixel=crop.pixel(x,y);const QRect point(x,y,1,1);
+                        if(pixel==fill) bezel=bezel.united(point);
+                        const auto contrast=theme=="dark" ? qGray(pixel)-qGray(fill) : qGray(fill)-qGray(pixel);
+                        if(contrast>25) ink=ink.united(point);
+                    }
+                    QVERIFY(!bezel.isEmpty());QVERIFY(!ink.isEmpty());
+                    const auto offset=(QRectF(ink).center()-QRectF(bezel).center())/dpr;
+                    QVERIFY2(qAbs(offset.y())<=1 && qAbs(offset.x())<=1,
+                        qPrintable(QString("%1 %2 state %3: painted offset (%4, %5)").arg(name,theme).arg(state).arg(offset.x()).arg(offset.y())));
+                    if(auto path=qEnvironmentVariable("CLIPBOARD_BUTTON_CAPTURE"); !path.isEmpty())
+                        QVERIFY(crop.save(path+"-"+name+"-"+theme+"-"+QString::number(state)+".png"));
+                }
+                button->setProperty("down",false);
+            }
+        }
+    }
+    void aiSettingsSaveAndValidateInBothThemes() {
+        auto* settingsWindow=window->findChild<QQuickWindow*>("settingsWindow");QVERIFY(settingsWindow);
+        settingsWindow->setProperty("page",3);settingsWindow->show();
+        auto* endpoint=settingsWindow->findChild<QQuickItem*>("aiEndpoint");QVERIFY(endpoint);
+        auto* model=settingsWindow->findChild<QQuickItem*>("aiModel");QVERIFY(model);
+        auto* save=settingsWindow->findChild<QQuickItem*>("aiSaveConfiguration");QVERIFY(save);
+        for(const auto& theme:{QString("dark"),QString("light")}) {
+            QVERIFY(settings->setValue("theme",theme));
+            qApp->styleHints()->setColorScheme(theme=="dark" ? Qt::ColorScheme::Dark : Qt::ColorScheme::Light);
+            endpoint->setProperty("text","https://example.com/v1");model->setProperty("text","test-model");
+            QVERIFY(QMetaObject::invokeMethod(save,"clicked"));QCOMPARE(ai->endpoint(),QString("https://example.com/v1"));
+            QCOMPARE(ai->model(),QString("test-model"));
+            if(auto path=qEnvironmentVariable("CLIPBOARD_AI_CAPTURE"); !path.isEmpty()) {
+                QTest::qWait(100);QVERIFY(settingsWindow->grabWindow().save(path+"-settings-"+theme+".png"));
+            }
+            endpoint->setProperty("text","http://example.com/v1");QVERIFY(QMetaObject::invokeMethod(save,"clicked"));
+            QCOMPARE(ai->endpoint(),QString("https://example.com/v1"));QVERIFY(!ai->error().isEmpty());
+        }
+        settingsWindow->hide();
+    }
     void quickPasteBadgesFollowHeldModifierAndWindowVisibility() {
         auto* badge=tile(0)->findChild<QQuickItem*>("quickPasteBadge"); QVERIFY(badge);
         list->forceActiveFocus(); QVERIFY(!badge->isVisible());
@@ -126,6 +239,25 @@ private slots:
             QCOMPARE(logo->property("status").toInt(),1);
             QCOMPARE(logo->width(),32.0);
             QCOMPARE(window->title(),QString("ClipMind"));
+        }
+    }
+    void fileCardsOnlyShowRealExtensions() {
+        auto* card=tile(0); QVERIFY(card);
+        card->setProperty("kind","file");
+        auto* metadata=card->findChild<QQuickItem*>("clipMetadata"); QVERIFY(metadata);
+        const QList<QPair<QString,QString>> cases={
+            {"11015918",""},{"README",""},{".env",""},{"report.",""},
+            {"file:///.file/id=6571367.11015918",""},
+            {"report.pdf","PDF"},{"REPORT.ZIP","ZIP"},{"archive.tar.gz","GZ"}
+        };
+        for(const auto& theme:{QString("dark"),QString("light")}) {
+            QVERIFY(settings->setValue("theme",theme));
+            for(const auto& [name,extension]:cases) {
+                card->setProperty("title",name);
+                card->setProperty("preview",name);
+                QCOMPARE(metadata->property("text").toString(),extension);
+                QCOMPARE(metadata->isVisible(),!extension.isEmpty());
+            }
         }
     }
     void imageCardsHaveThumbnailsWithoutTypeLabels() {
@@ -263,6 +395,23 @@ private slots:
                 QVERIFY(window->grabWindow().save(target+"-"+theme+".png"));
             }
     }
+    void searchWithTextStaysExpandedAfterBlur() {
+        auto* search=named("searchField"); QVERIFY(search);
+        for(const auto& theme:{QString("dark"),QString("light")}) {
+            QVERIFY(settings->setValue("theme",theme));
+            QVERIFY(QMetaObject::invokeMethod(window,"openSearch"));
+            search->setProperty("text","Mouse");
+            list->forceActiveFocus();
+            QTRY_VERIFY(!search->hasActiveFocus());
+            QCOMPARE(search->width(),qreal(180));
+            search->setProperty("text","");
+            QTRY_COMPARE(search->width(),qreal(28));
+            QVERIFY(QMetaObject::invokeMethod(window,"openSearch"));
+            QCOMPARE(search->width(),qreal(180));
+            QTest::keyClick(window,Qt::Key_Down);
+            QTRY_COMPARE(search->width(),qreal(28));
+        }
+    }
     void searchLosesFocusOnOutsideClick() {
         const auto board=history->createBoard("Focus target","#4c9aff");
         QTRY_VERIFY(named("boardTab_"+board)); QTest::qWait(30);
@@ -276,8 +425,11 @@ private slots:
                 QVERIFY(search->hasActiveFocus());
                 const auto outside=target==0 ? QPoint(15,20) : target==1
                     ? named("boardTab_"+board)->mapToScene(QPointF(25,16)).toPoint() : target==2 ? body(0) : QPoint(790,270);
-                QTest::mouseClick(window,Qt::LeftButton,Qt::NoModifier,outside);
+                QTest::mousePress(window,Qt::LeftButton,Qt::NoModifier,outside);
+                QTest::qWait(50);
+                QTest::mouseRelease(window,Qt::LeftButton,Qt::NoModifier,outside);
                 QVERIFY2(!search->hasActiveFocus(),qPrintable(theme+QString::number(target)));
+                QTRY_COMPARE(search->width(),qreal(28));
                 if(target==1) { QCOMPARE(history->boardId(),board); history->setBoardId(""); QTRY_VERIFY(tile(0)); }
             }
         }
@@ -508,17 +660,97 @@ private slots:
         expression.setExpression("preferences.setExcludedApps(preferences.values.excludedApps.filter(app => app !== 'com.test.fixture'))");
         QVERIFY(expression.evaluate().toBool());QVERIFY(settings->values().value("excludedApps").toStringList().isEmpty());
     }
+    void excludedAppsToolbarKeepsLayoutAndRemovesSelection() {
+        QQmlComponent component(engine.get(),QUrl::fromLocalFile(QStringLiteral(CLIPBOARD_QML_DIR "/SettingsWindow.qml")));
+        QScopedPointer<QObject> object(component.create());QVERIFY2(object,qPrintable(component.errorString()));
+        auto* view=qobject_cast<QQuickWindow*>(object.data());view->setProperty("page",1);view->show();
+        auto* empty=view->findChild<QQuickItem*>("excludedAppsEmpty");
+        auto* toolbar=view->findChild<QQuickItem*>("excludedAppsToolbar");
+        auto* remove=view->findChild<QQuickItem*>("removeExcludedApp");
+        auto* section=view->findChild<QQuickItem*>("excludedAppsSection");
+        QVERIFY(empty && toolbar && remove && section);
+        const auto scheme=QGuiApplication::styleHints()->colorScheme();
+        const auto restore=qScopeGuard([scheme] {QGuiApplication::styleHints()->setColorScheme(scheme);});
+        for(bool dark:{true,false}) {
+            QGuiApplication::styleHints()->setColorScheme(dark?Qt::ColorScheme::Dark:Qt::ColorScheme::Light);
+            view->setProperty("dark",dark);QTest::qWait(80);
+            QVERIFY(!remove->isEnabled());
+            QCOMPARE(empty->mapToScene(QPointF()).x(),toolbar->mapToScene(QPointF()).x());
+            QVERIFY(toolbar->y()>=empty->y()+empty->height()+1);
+            if(QGuiApplication::platformName()!="offscreen") {
+                auto* add=view->findChild<QQuickItem*>("addExcludedApp");
+                const auto normal=view->grabWindow();
+                add->setProperty("down",true);QTest::qWait(40);
+                const auto image=view->grabWindow();const auto scale=image.devicePixelRatio();
+                const auto buttonRect=add->mapRectToScene(QRectF(0,0,add->width(),add->height()));
+                QRect bezel,ink;
+                for(int y=qRound(buttonRect.top()*scale);y<qRound(buttonRect.bottom()*scale);++y)
+                    for(int x=qRound(buttonRect.left()*scale);x<qRound(buttonRect.right()*scale);++x) {
+                        const auto pixel=image.pixel(x,y);const QRect point(x,y,1,1);
+                        if(qAbs(qGray(pixel)-qGray(normal.pixel(x,y)))>8) bezel=bezel.united(point);
+                        if(dark ? qGray(pixel)>180 : qGray(pixel)<80) ink=ink.united(point);
+                    }
+                QVERIFY(!bezel.isEmpty());QVERIFY(!ink.isEmpty());
+                const auto offset=(QRectF(ink).center()-QRectF(bezel).center())/scale;
+                QVERIFY2(qAbs(offset.x())<=1 && qAbs(offset.y())<=1,
+                    qPrintable(QString("Pressed icon/bezel offset: %1, %2").arg(offset.x()).arg(offset.y())));
+                if(auto path=qEnvironmentVariable("CLIPBOARD_EXCLUDED_CAPTURE");!path.isEmpty()) {
+                    const auto origin=section->mapToScene(QPointF());
+                    QVERIFY(image.copy(QRect(origin.toPoint()*scale,QSize(section->width()*scale,section->height()*scale))).save(path+(dark?"-dark.png":"-light.png")));
+                }
+                add->setProperty("down",false);
+            }
+        }
+        QVERIFY(settings->setExcludedApps({"com.test.fixture"}));
+        view->setProperty("selectedExcludedApp","com.test.fixture");QTest::qWait(30);
+        QVERIFY(remove->isEnabled());QVERIFY(!empty->isVisible());
+        QTest::mouseClick(view,Qt::LeftButton,Qt::NoModifier,remove->mapToScene(QPointF(14,14)).toPoint());
+        QVERIFY(settings->values().value("excludedApps").toStringList().isEmpty());
+        QVERIFY(!remove->isEnabled());QVERIFY(empty->isVisible());
+    }
+    void settingsNativeMenuPreservesSelectionBinding() {
+        QQmlComponent component(engine.get(),QUrl::fromLocalFile(QStringLiteral(CLIPBOARD_QML_DIR "/SettingsWindow.qml")));
+        QScopedPointer<QObject> object(component.create());QVERIFY2(object,qPrintable(component.errorString()));
+        auto* menu=object->findChild<QObject*>("themeMenu");QVERIFY(menu);
+        QQmlExpression select(qmlContext(menu),menu,"popup.itemAt(2).triggered()");
+        select.evaluate();QVERIFY2(!select.hasError(),qPrintable(select.error().toString()));
+        QCOMPARE(settings->values().value("theme").toString(),QString("dark"));
+        QCOMPARE(menu->property("currentIndex").toInt(),2);
+        QVERIFY(settings->setValue("theme","light"));
+        QCOMPARE(menu->property("currentIndex").toInt(),1);
+        QQmlExpression checked(qmlContext(menu),menu,"popup.itemAt(1).checked && !popup.itemAt(2).checked");
+        QVERIFY(checked.evaluate().toBool());
+    }
     void privacyPermissionCancellationDoesNotChangeSavedSettings() {
+        // Drive Qt's real button roles without depending on OS event injection.
+        const bool nativeDisabled=QCoreApplication::testAttribute(Qt::AA_DontUseNativeDialogs);
+        QCoreApplication::setAttribute(Qt::AA_DontUseNativeDialogs);
+        const auto restoreNative=qScopeGuard([nativeDisabled] {QCoreApplication::setAttribute(Qt::AA_DontUseNativeDialogs,nativeDisabled);});
         QQmlComponent component(engine.get(),QUrl::fromLocalFile(QStringLiteral(CLIPBOARD_QML_DIR "/SettingsWindow.qml")));
         QScopedPointer<QObject> object(component.create());QVERIFY2(object,qPrintable(component.errorString()));
         auto* view=qobject_cast<QQuickWindow*>(object.data());view->setProperty("page",1);view->show();view->requestActivate();QTest::qWait(40);
         auto* toggle=view->findChild<QQuickItem*>("linkPreviewToggle");QVERIFY(toggle);
         QTest::mouseClick(view,Qt::LeftButton,Qt::NoModifier,toggle->mapToScene(QPointF(15,13)).toPoint());
         QVERIFY(!settings->values().value("linkPreviews").toBool());
-        QTest::keyClick(view,Qt::Key_Escape);QVERIFY(!toggle->property("checked").toBool());
-        QTest::mouseClick(view,Qt::LeftButton,Qt::NoModifier,toggle->mapToScene(QPointF(15,13)).toPoint());
         auto* permission=view->findChild<QObject*>("privacyPermission");QVERIFY(permission);
-        QVERIFY(QMetaObject::invokeMethod(permission,"accept"));
+        QTRY_VERIFY(permission->property("visible").toBool());
+        QVERIFY(QMetaObject::invokeMethod(permission,"reject"));
+        QTRY_VERIFY(!permission->property("visible").toBool());
+        QVERIFY(!toggle->property("checked").toBool());
+        QTest::mouseClick(view,Qt::LeftButton,Qt::NoModifier,toggle->mapToScene(QPointF(15,13)).toPoint());
+        QTRY_VERIFY(permission->property("visible").toBool());
+        QTest::qWait(50);
+        // Exercise the actual dialog button in the headless QML implementation.
+        QQuickItem* confirm=nullptr;
+        QList<QQuickItem*> pending;
+        for(auto* candidate:QGuiApplication::allWindows())
+            if(auto* quick=qobject_cast<QQuickWindow*>(candidate); quick && quick->isVisible()) pending.append(quick->contentItem());
+        while(!pending.isEmpty()) {
+            auto* item=pending.takeLast();pending.append(item->childItems());
+            if(item->property("text").toString()=="OK" && item->inherits("QQuickAbstractButton")) confirm=item;
+        }
+        QVERIFY(confirm);
+        QTest::mouseClick(confirm->window(),Qt::LeftButton,Qt::NoModifier,confirm->mapToScene(QPointF(confirm->width()/2,confirm->height()/2)).toPoint());
         QVERIFY2(settings->values().value("linkPreviews").toBool(),qPrintable(settings->error()));
         auto* transient=view->findChild<QQuickItem*>("transientToggle");QVERIFY(transient);
         const bool before=settings->values().value("ignoreTransient").toBool();

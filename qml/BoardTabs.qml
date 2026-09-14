@@ -66,7 +66,7 @@ Item {
         contentItem: Text { text: parent.text; font: parent.font; color: tabs.ink; verticalAlignment: Text.AlignVCenter; textFormat: Text.PlainText }
         background: Rectangle {
             anchors.verticalCenter: parent.verticalCenter; width: parent.width; height: 28; radius: 6
-            color: parent.checked || parent.down ? (tabs.dark ? "#24ffffff" : "#24000000") : parent.hovered ? (tabs.dark ? "#12ffffff" : "#14000000") : "transparent"
+            color: parent.checked || parent.down ? (tabs.dark ? "#24ffffff" : "#24000000") : "transparent"
             border.width: parent.visualFocus ? 1 : 0; border.color: "#3898ff"
         }
     }
@@ -195,8 +195,7 @@ Item {
         id: add; objectName: "addBoardButton"; anchors.right: parent.right; height: parent.height; width: 32
         text: "新建收藏夹"; Accessible.name: text
         icon.source: "icons/plus.svg"; icon.width: 20; icon.height: 20; icon.color: tabs.muted; display: AbstractButton.IconOnly
-        background: Rectangle { anchors.centerIn: parent; width: 30; height: 30; radius: 6; color: add.down || add.hovered ? (tabs.dark ? "#24ffffff" : "#24000000") : "transparent"; border.width: add.visualFocus ? 1 : 0; border.color: "#3898ff" }
+        background: Rectangle { anchors.centerIn: parent; width: 30; height: 30; radius: 6; color: add.down ? (tabs.dark ? "#24ffffff" : "#24000000") : "transparent"; border.width: add.visualFocus ? 1 : 0; border.color: "#3898ff" }
         onClicked: tabs.createBoard()
-        ToolTip.visible: hovered; ToolTip.text: text; ToolTip.delay: 700
     }
 }

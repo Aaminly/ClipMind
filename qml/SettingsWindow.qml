@@ -2,6 +2,7 @@ import QtQuick
 import QtQuick.Controls
 import QtQuick.Controls.Basic as Basic
 import QtQuick.Layouts
+import QtQuick.Dialogs as NativeDialogs
 Window {
     id: root
     width: 680; height: 600; minimumWidth: 680; minimumHeight: 600
@@ -48,18 +49,13 @@ Window {
         feedback=preferences.shortcutSettingsConflict(next)
         if(feedback) conflict.open(); else preferences.setValues(next)
     }
-    component SettingsDialog: Basic.Dialog {
-        id: dialog
-        palette.window: root.dark ? "#2b2c32" : "#ffffff"
-        palette.windowText: root.ink; palette.text: root.ink
-        palette.button: root.dark ? "#444651" : "#e8eaf1"; palette.buttonText: root.ink
-        background: Rectangle { radius: 12; color: dialog.palette.window; border.color: root.dark ? "#575961" : "#d6d9e2" }
-        header: Label { text: dialog.title; color: root.ink; padding: 18; font.pixelSize: 13; font.weight: Font.DemiBold }
-        onOpened: {
-            const ok=standardButton(Dialog.Ok),cancel=standardButton(Dialog.Cancel)
-            if(ok) ok.text="确定"
-            if(cancel) cancel.text="取消"
-        }
+    component SettingsDialog: NativeDialogs.MessageDialog {
+        parentWindow: root
+        // Qt 6.11 disables native window-modal alerts on macOS 26; application modality keeps NSAlert.
+        modality: Qt.ApplicationModal
+        popupType: Popup.Native
+        text: title
+        buttons: NativeDialogs.MessageDialog.Ok | NativeDialogs.MessageDialog.Cancel
     }
     component Section: ColumnLayout {
         property string heading: ""
@@ -87,13 +83,42 @@ Window {
         }
         RowLayout { id: right; anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter; spacing: 8 }
     }
-    component ActionButton: Button {
-        font.family: root.uiFont; font.pixelSize: 13; implicitHeight: 28; implicitWidth: Math.max(80,implicitContentWidth+28)
-        // PingFang glyphs sit above the native label box center on macOS.
-        topPadding: background.contentPadding.top + (Qt.platform.os==="osx" ? 2 : 0)
-        bottomPadding: background.contentPadding.bottom - (Qt.platform.os==="osx" ? 2 : 0)
+    component ActionButton: NativeActionButton {
+        implicitWidth: Math.max(80,implicitContentWidth+28)
     }
-    component OptionMenu: ComboBox { implicitWidth: 140; font.family: root.uiFont; font.pixelSize: 13 }
+    component ListActionButton: NativeActionButton {
+        // Native bezels cannot shrink below their platform minimum, even when flat.
+        implicitWidth: Math.max(28,background.minimumSize.width)
+        implicitHeight: Math.max(28,background.minimumSize.height)
+        // Icon-only flat controls center in their hit area, not the text-button bezel.
+        leftPadding: 0; rightPadding: 0; topPadding: 0; bottomPadding: 0
+        flat: true
+        display: AbstractButton.IconOnly
+        icon.width: 14; icon.height: 14
+        icon.color: enabled ? root.ink : (root.dark ? "#626568" : "#b7b9be")
+    }
+    component OptionMenu: ComboBox {
+        id: option
+        implicitWidth: 140
+        font.family: root.uiFont; font.pixelSize: 13
+        popup: Menu {
+            id: options
+            popupType: Popup.Native
+            Instantiator {
+                model: option.model
+                delegate: MenuItem {
+                    required property int index
+                    required property string modelData
+                    text: modelData
+                    checkable: true
+                    checked: option.currentIndex===index
+                    onTriggered: option.activated(index)
+                }
+                onObjectAdded: (index, item)=>options.insertItem(index,item)
+                onObjectRemoved: (index, item)=>options.removeItem(item)
+            }
+        }
+    }
     component Toggle: Switch { padding: 0; scale: Qt.platform.os==="osx" ? 0.64 : 1; transformOrigin: Item.Right; Accessible.name: parent.parent.label || text }
     component Choice: RadioButton { font.family: root.uiFont; font.pixelSize: 13; padding: 0 }
     Rectangle {
@@ -122,7 +147,7 @@ Window {
                             source: "data:image/svg+xml,"+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16"><path fill="none" stroke="'+parent.color+'" stroke-width="1.5" stroke-linecap="round" d="'+["M8 2v3m0 6v3M2 8h3m6 0h3M4 4l2 2m4 4 2 2M4 12l2-2m4-4 2-2M11 8a3 3 0 1 1-6 0 3 3 0 0 1 6 0","M8 2 3 4v4c0 3 5 6 5 6s5-3 5-6V4Z","M2 4h12v8H2ZM4 6h1m2 0h1m2 0h1M4 9h8","M8 2v12M2 8h12M4 4l8 8m0-8-8 8"][index]+'"/></svg>')
                         }
                     }
-                    background: Rectangle { radius: 7; color: parent.checked ? (root.active ? "#0059d0" : (root.dark ? "#444648" : "#d9dce5")) : parent.hovered ? (root.dark ? "#303136" : "#e0e2e9") : "transparent" }
+                    background: Rectangle { radius: 7; color: parent.checked ? (root.active ? "#0059d0" : (root.dark ? "#444648" : "#d9dce5")) : "transparent" }
                 }
             }
             Item { Layout.fillHeight: true }
@@ -154,7 +179,7 @@ Window {
                     }
                     SettingRow { x: 12; y: 36; width: parent.width-24; height: 36; label: "后台运行"; Toggle { objectName: "backgroundToggle"; checked: preferences.values.backgroundCapture; onClicked: preferences.setValue("backgroundCapture",checked) } }
                     SettingRow { x: 12; y: 72; width: parent.width-24; height: 36; label: "音效"; Toggle { objectName: "soundToggle"; checked: preferences.values.soundEnabled; onClicked: preferences.setValue("soundEnabled",checked) } }
-                    SettingRow { x: 12; y: 108; width: parent.width-24; height: 36; label: "外观"; OptionMenu { model: ["跟随系统","浅色","深色"]; currentIndex: ["system","light","dark"].indexOf(preferences.values.theme); onActivated: preferences.setValue("theme",["system","light","dark"][currentIndex]) } }
+                    SettingRow { x: 12; y: 108; width: parent.width-24; height: 36; label: "外观"; OptionMenu { objectName: "themeMenu"; model: ["跟随系统","浅色","深色"]; currentIndex: ["system","light","dark"].indexOf(preferences.values.theme); onActivated: index=>preferences.setValue("theme",["system","light","dark"][index]) } }
                     Repeater { model: 3; Rectangle { required property int index; x: 12; y: 36+36*index; width: parent.width-24; height: 1; color: root.dark ? "#2d2e32" : "#edeef2" } }
                 }
                 Text { font.family: root.uiFont; x: 10; y: 174; text: "粘贴项目"; font.pixelSize: 12; font.weight: Font.DemiBold; color: root.dark ? "#c5c8d0" : root.muted }
@@ -188,32 +213,52 @@ Window {
             ColumnLayout {
                 visible: root.page===1; Layout.fillWidth: true; spacing: 24
                 Section {
-                    SettingRow { label: "在屏幕共享期间显示"; help: desktop && !desktop.supportsWindowSharing() ? "当前 macOS 不支持可靠的屏幕捕获排除。" : "决定共享屏幕时是否展示剪贴板窗口。"; Toggle { objectName: "sharingToggle"; enabled: !desktop || desktop.supportsWindowSharing(); checked: preferences.values.showDuringSharing; onClicked: { if(checked) { privacyPermission.key="showDuringSharing"; privacyPermission.message="开启后，屏幕共享或录制可能包含剪贴板内容。是否允许？"; privacyPermission.open() } else preferences.setValue("showDuringSharing",false); checked=Qt.binding(()=>preferences.values.showDuringSharing) } } }
-                    SettingRow { divider: true; label: "生成链接预览"; help: "可能访问原始网址，影响一次性或敏感链接。"; Toggle { objectName: "linkPreviewToggle"; checked: preferences.values.linkPreviews; onClicked: {if(checked) {privacyPermission.key="linkPreviews"; privacyPermission.message="开启后将访问新复制链接的原始网址以读取页面标题，可能触发一次性链接。不会发送其他历史内容。是否允许？"; privacyPermission.open()} else preferences.setValue("linkPreviews",false); checked=Qt.binding(()=>preferences.values.linkPreviews) } } }
+                    SettingRow { label: "在屏幕共享期间显示"; help: desktop && !desktop.supportsWindowSharing() ? "当前 macOS 不支持可靠的屏幕捕获排除。" : "决定共享屏幕时是否展示剪贴板窗口。"; Toggle { objectName: "sharingToggle"; enabled: !desktop || desktop.supportsWindowSharing(); checked: preferences.values.showDuringSharing; onClicked: { if(checked) { privacyPermission.value=true; privacyPermission.key="showDuringSharing"; privacyPermission.message="开启后，屏幕共享或录制可能包含剪贴板内容。是否允许？"; privacyPermission.open() } else preferences.setValue("showDuringSharing",false); checked=Qt.binding(()=>preferences.values.showDuringSharing) } } }
+                    SettingRow { divider: true; label: "生成链接预览"; help: "可能访问原始网址，影响一次性或敏感链接。"; Toggle { objectName: "linkPreviewToggle"; checked: preferences.values.linkPreviews; onClicked: {if(checked) {privacyPermission.value=true; privacyPermission.key="linkPreviews"; privacyPermission.message="开启后将访问新复制链接的原始网址以读取页面标题，可能触发一次性链接。不会发送其他历史内容。是否允许？"; privacyPermission.open()} else preferences.setValue("linkPreviews",false); checked=Qt.binding(()=>preferences.values.linkPreviews) } } }
                 }
                 Section { heading: "内容过滤"
                     SettingRow { label: "忽略机密内容"; help: "不保存应用标记为机密的剪贴板数据。"; Toggle { objectName: "confidentialToggle"; checked: preferences.values.ignoreConfidential; onClicked: {if(!checked) {privacyPermission.key="ignoreConfidential"; privacyPermission.value=false; privacyPermission.message="关闭后会记录应用标记为机密的数据。内置密码应用排除仍然保留。是否关闭？"; privacyPermission.open()} else preferences.setValue("ignoreConfidential",true); checked=Qt.binding(()=>preferences.values.ignoreConfidential) } } }
                     SettingRow { divider: true; label: "忽略临时内容"; help: "不保存其他应用生成的瞬时数据。"; Toggle { objectName: "transientToggle"; checked: preferences.values.ignoreTransient; onClicked: preferences.setValue("ignoreTransient",checked) } }
                 }
-                Section { heading: "忽略应用"
+                Section { objectName: "excludedAppsSection"; heading: "忽略应用"
                     Repeater {
                         model: preferences.values.excludedApps
                         delegate: ItemDelegate {
                             required property string modelData
-                            Layout.fillWidth: true; implicitHeight: 43
+                            Layout.fillWidth: true; implicitHeight: 43; leftPadding: 0; rightPadding: 0
                             text: desktop ? desktop.applicationName(modelData) : modelData
                             onClicked: root.selectedExcludedApp=modelData
                             contentItem: Text { font.family: root.uiFont; text: parent.text; color: root.ink; font.pixelSize: 13; verticalAlignment: Text.AlignVCenter; elide: Text.ElideRight }
                             background: Rectangle { radius: 5; color: root.selectedExcludedApp===parent.modelData ? (root.dark ? "#424652" : "#dce2f4") : "transparent" }
                         }
                     }
-                    Text { font.family: root.uiFont; text: "还没有添加应用"; visible: preferences.values.excludedApps.length===0; color: root.muted; font.pixelSize: 12; Layout.margins: 14 }
+                    Text {
+                        objectName: "excludedAppsEmpty"
+                        font.family: root.uiFont; text: "还没有添加应用"
+                        visible: preferences.values.excludedApps.length===0
+                        color: root.muted; font.pixelSize: 12
+                        Layout.fillWidth: true; Layout.preferredHeight: 56
+                        verticalAlignment: Text.AlignVCenter
+                    }
+                    Rectangle { Layout.fillWidth: true; implicitHeight: 1; color: root.dark ? "#353637" : "#e5e5e7" }
                     RowLayout {
-                        ActionButton { text: "+"; Accessible.name: "添加忽略应用"; implicitWidth: 28; flat: true; onClicked: { const app=desktop ? desktop.chooseExcludedApp() : ""; if(app && !preferences.values.excludedApps.includes(app)) preferences.setExcludedApps(preferences.values.excludedApps.concat([app])) } }
-                        ActionButton { text: "−"; Accessible.name: "移除忽略应用"; implicitWidth: 28; flat: true; enabled: root.selectedExcludedApp.length>0; onClicked: { preferences.setExcludedApps(preferences.values.excludedApps.filter(app=>app!==root.selectedExcludedApp)); root.selectedExcludedApp="" } }
+                        objectName: "excludedAppsToolbar"
+                        Layout.fillWidth: true; Layout.preferredHeight: 36; spacing: 2
+                        ListActionButton {
+                            objectName: "addExcludedApp"; icon.source: "icons/plus.svg"
+                            Accessible.name: "添加忽略应用"
+                            onClicked: { const app=desktop ? desktop.chooseExcludedApp() : ""; if(app && !preferences.values.excludedApps.includes(app)) preferences.setExcludedApps(preferences.values.excludedApps.concat([app])) }
+                        }
+                        ListActionButton {
+                            objectName: "removeExcludedApp"; icon.source: "icons/minus.svg"
+                            Accessible.name: "移除忽略应用"
+                            enabled: preferences.values.excludedApps.includes(root.selectedExcludedApp)
+                            onClicked: { preferences.setExcludedApps(preferences.values.excludedApps.filter(app=>app!==root.selectedExcludedApp)); root.selectedExcludedApp="" }
+                        }
+                        Item { Layout.fillWidth: true }
                     }
                 }
-                Text { font.family: root.uiFont; text: "从系统应用选择器添加，无需输入应用标识。"; color: root.muted; font.pixelSize: 11 }
+                Text { font.family: root.uiFont; text: "从系统应用选择器添加，无需输入应用标识。"; Layout.leftMargin: 10; color: root.muted; font.pixelSize: 11 }
             }
             ColumnLayout {
                 visible: root.page===2; Layout.fillWidth: true; spacing: 24
@@ -226,16 +271,17 @@ Window {
                     SettingRow { divider: true; label: "上一个收藏夹"; ShortcutRecorder { dark: root.dark; sequence: preferences.values.previousBoardShortcut; onSubmitted: value=>root.saveShortcut("previousBoardShortcut",value) } }
                 }
                 Section {
-                    SettingRow { label: "快速粘贴"; OptionMenu { model: Qt.platform.os==="osx" ? ["⌘ Command","⌥ Option","⌃ Control"] : ["Ctrl","Alt","Win"]; currentIndex: [Qt.ControlModifier,Qt.AltModifier,Qt.MetaModifier].indexOf(preferences.values.quickPasteModifier); onActivated: root.saveModifier("quickPasteModifier",[Qt.ControlModifier,Qt.AltModifier,Qt.MetaModifier][currentIndex]) } Text { font.family: root.uiFont; text: "+ 1…9"; color: root.muted } }
-                    SettingRow { divider: true; label: "纯文本模式"; OptionMenu { model: Qt.platform.os==="osx" ? ["⇧ Shift","⌥ Option","⌃ Control"] : ["Shift","Alt","Win"]; currentIndex: [Qt.ShiftModifier,Qt.AltModifier,Qt.MetaModifier].indexOf(preferences.values.plainModifier); onActivated: root.saveModifier("plainModifier",[Qt.ShiftModifier,Qt.AltModifier,Qt.MetaModifier][currentIndex]) } }
+                    SettingRow { label: "快速粘贴"; OptionMenu { model: Qt.platform.os==="osx" ? ["⌘ Command","⌥ Option","⌃ Control"] : ["Ctrl","Alt","Win"]; currentIndex: [Qt.ControlModifier,Qt.AltModifier,Qt.MetaModifier].indexOf(preferences.values.quickPasteModifier); onActivated: index=>root.saveModifier("quickPasteModifier",[Qt.ControlModifier,Qt.AltModifier,Qt.MetaModifier][index]) } Text { font.family: root.uiFont; text: "+ 1…9"; color: root.muted } }
+                    SettingRow { divider: true; label: "纯文本模式"; OptionMenu { model: Qt.platform.os==="osx" ? ["⇧ Shift","⌥ Option","⌃ Control"] : ["Shift","Alt","Win"]; currentIndex: [Qt.ShiftModifier,Qt.AltModifier,Qt.MetaModifier].indexOf(preferences.values.plainModifier); onActivated: index=>root.saveModifier("plainModifier",[Qt.ShiftModifier,Qt.AltModifier,Qt.MetaModifier][index]) } }
                 }
                 Text { font.family: root.uiFont; text: "点击快捷键后直接按键。Esc 取消，Delete 清除。\n冲突时保留原快捷键；通过校验后立即生效。"; lineHeight: 1.6; Layout.topMargin: -13; Layout.leftMargin: 10; color: root.muted; font.pixelSize: 11 }
                 ActionButton { text: "恢复默认…"; Layout.alignment: Qt.AlignRight; onClicked: resetKeys.open() }
             }
             ColumnLayout {
                 visible: root.page===3; Layout.fillWidth: true; spacing: 24
-                Section { SettingRow { label: "AI 访问权限"; help: "只有明确授权的本机 AI 客户端可以访问内容。"; OptionMenu { model: ["关闭","只读","读取与新建文本"]; currentIndex: ["disabled","read","write"].indexOf(preferences.values.mcpAccess); onActivated: {if(currentIndex===0) preferences.setValue("mcpAccess","disabled");else {mcpDialog.requested=currentIndex;mcpDialog.open()} currentIndex=Qt.binding(()=>["disabled","read","write"].indexOf(preferences.values.mcpAccess))} } } }
-                Section { heading: "连接方式"
+                AiSettings { dark: root.dark }
+                Section { SettingRow { label: "MCP 访问权限"; help: "只有明确授权的本机 AI 客户端可以访问内容。"; OptionMenu { objectName: "mcpAccessMenu"; model: ["关闭","只读","读取与新建文本"]; currentIndex: ["disabled","read","write"].indexOf(preferences.values.mcpAccess); onActivated: index=>{if(index===0) preferences.setValue("mcpAccess","disabled");else {mcpDialog.requested=index;mcpDialog.open()} currentIndex=Qt.binding(()=>["disabled","read","write"].indexOf(preferences.values.mcpAccess))} } } }
+                Section { heading: "MCP 连接方式"
                     SettingRow { label: "本机 stdio"; help: "使用现有 MCP 程序，不开放网络端口。" }
                     SettingRow { id: mcpPathRow; divider: true; implicitHeight: Math.max(48,pathText.implicitHeight+24)
                         Text { id: pathText; text: mcpCommand; Layout.preferredWidth: mcpPathRow.width-copyPath.implicitWidth-8; wrapMode: Text.WrapAnywhere; font.family: Qt.platform.os==="osx" ? "Menlo" : "Consolas"; font.pixelSize: 11; color: root.dark ? "#b2bddf" : root.muted }
@@ -249,35 +295,48 @@ Window {
     }
     MouseArea { objectName: "settingsTitleDrag"; x: 76; y: 0; width: root.width-76; height: 50; onPressed: root.startSystemMove() }
     MouseArea { x: 0; y: 40; width: 208; height: 8; onPressed: root.startSystemMove() }
-    SettingsDialog { id: privacyPermission; objectName: "privacyPermission"; property string key: ""; property string message: ""; property bool value: true; title: "确认隐私设置"; modal: true; width: 390; anchors.centerIn: parent; standardButtons: Dialog.Ok | Dialog.Cancel
-        Label { text: privacyPermission.message; width: parent.width; wrapMode: Text.Wrap }
+    SettingsDialog {
+        id: privacyPermission; objectName: "privacyPermission"
+        property string key: ""
+        property string message: ""
+        property bool value: true
+        title: "确认隐私设置"
+        informativeText: message
         onAccepted: preferences.setValue(key,value)
-        onClosed: value=true
+        onRejected: value=true
     }
-    SettingsDialog { id: clearHistoryDialog; title: "删除历史？"; modal: true; anchors.centerIn: parent; width: 360; standardButtons: Dialog.Ok | Dialog.Cancel
-        Label { text: "删除全部未收藏历史记录。收藏夹内容保留，此操作无法撤销。"; wrapMode: Text.Wrap; width: parent.width }
+    SettingsDialog {
+        id: clearHistoryDialog
+        title: "删除历史？"
+        informativeText: "删除全部未收藏历史记录。收藏夹内容保留，此操作无法撤销。"
         onAccepted: if(!history.clearHistory()) { root.feedback=history.status; conflict.open() }
     }
-    SettingsDialog { id: conflict; title: "无法完成操作"; anchors.centerIn: parent; width: 350; modal: true; standardButtons: Dialog.Ok; Label { text: root.feedback; width: parent.width; wrapMode: Text.Wrap } }
-    SettingsDialog { id: resetKeys; title: "恢复默认快捷键？"; anchors.centerIn: parent; modal: true; standardButtons: Dialog.Ok | Dialog.Cancel; onAccepted: root.resetShortcuts() }
     SettingsDialog {
-        id: mcpDialog; property int requested: 0; title: "AI 连接权限"; anchors.centerIn: parent; modal: true; width: 440
-        standardButtons: Dialog.Ok | Dialog.Cancel
-        onOpened: accessMode.currentIndex=requested
-        onAccepted: preferences.setValue("mcpAccess",["disabled","read","write"][accessMode.currentIndex])
-        ColumnLayout {
-            width: parent.width; spacing: 14
-            Label { text: "允许你配置的本机 AI 客户端访问剪贴板历史。读取权限包含全部未删除记录的文本及收藏夹信息；写入权限额外允许新建文本。"; wrapMode: Text.Wrap; Layout.fillWidth: true }
-            OptionMenu { id: accessMode; model: ["关闭","只读","读取与新建文本"]; Layout.fillWidth: true; Accessible.name: "MCP 访问权限" }
-            Label { text: "客户端使用 stdio 方式启动以下程序，无需端口或网络服务。关闭权限后，已有连接的后续请求也会被拒绝。"; wrapMode: Text.Wrap; Layout.fillWidth: true }
-            TextArea { text: mcpCommand; readOnly: true; selectByMouse: true; wrapMode: TextEdit.WrapAnywhere; Layout.fillWidth: true; Accessible.name: "MCP 程序路径" }
-        }
+        id: conflict
+        title: "无法完成操作"
+        buttons: NativeDialogs.MessageDialog.Ok
+        informativeText: root.feedback
     }
     SettingsDialog {
-        id: retention; property int days: 0;
-        onClosed: retentionSlider.value=Qt.binding(()=>preferences.values.keepDays===0 ? 4 : preferences.values.keepDays<=1 ? 0 : preferences.values.keepDays<=7 ? 1 : preferences.values.keepDays<=30 ? 2 : 3)
-         title: "清理过期记录？"; anchors.centerIn: parent; modal: true; width: 390; standardButtons: Dialog.Ok | Dialog.Cancel
-        Label { width: parent.width; wrapMode: Text.Wrap; text: "设置后将删除超过 " + retention.days + " 天的未收藏记录；收藏夹内容会保留。此清理无法撤销。" }
+        id: resetKeys
+        title: "恢复默认快捷键？"
+        onAccepted: root.resetShortcuts()
+    }
+    SettingsDialog {
+        id: mcpDialog; objectName: "mcpPermission"
+        property int requested: 0
+        title: requested===2 ? "允许读取与新建文本？" : "允许读取剪贴板？"
+        informativeText: "允许你配置的本机 AI 客户端读取全部未删除记录的文本及收藏夹信息。"
+            +(requested===2 ? "另允许新建文本。" : "不允许新建文本。")
+            +"客户端使用本机 stdio 连接，不开放网络端口。关闭权限后，已有连接的后续请求也会被拒绝。"
+        onAccepted: preferences.setValue("mcpAccess",["disabled","read","write"][requested])
+    }
+    SettingsDialog {
+        id: retention
+        property int days: 0
+        title: "清理过期记录？"
+        informativeText: "设置后将删除超过 " + days + " 天的未收藏记录；收藏夹内容会保留。此清理无法撤销。"
+        onVisibleChanged: if(!visible) retentionSlider.value=Qt.binding(()=>preferences.values.keepDays===0 ? 4 : preferences.values.keepDays<=1 ? 0 : preferences.values.keepDays<=7 ? 1 : preferences.values.keepDays<=30 ? 2 : 3)
         onAccepted: preferences.setValue("keepDays",days)
     }
 }

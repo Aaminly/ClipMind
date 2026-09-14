@@ -18,6 +18,7 @@ public:
     bool stackRecording() const;
     bool setStackRecording(bool value);
     Clip get(const QString& id) const;
+    QVariantList aiSources(const QStringList& ids) const;
     QVector<Clip> search(const QString& query = {}, bool pinnedOnly = false, int offset = 0, int limit = 100, const QString& boardId = {}, const QString& kind = {}) const;
     bool setPinned(const QString& id, bool pinned);
     bool remove(const QString& id);

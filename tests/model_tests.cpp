@@ -4,11 +4,34 @@
 #include <QBuffer>
 #include "core/ClipboardFormats.h"
 #include <QTextDocument>
+#include <QClipboard>
 #include <QTcpServer>
 #include <QTcpSocket>
 class ModelTests : public QObject {
  Q_OBJECT
 private slots:
+ void aiSelectionKeepsOrderAndRejectsMissingOrOversizedText() {
+    HistoryModel model(":memory:",nullptr);
+    QVERIFY(model.createText("first"));const auto first=model.idAt(0);
+    QVERIFY(model.createText("second"));const auto second=model.idAt(0);
+    QVariantList selected;
+    QVERIFY(QMetaObject::invokeMethod(&model,"aiSources",Q_RETURN_ARG(QVariantList,selected),Q_ARG(QStringList,(QStringList{first,second}))));
+    QCOMPARE(selected.size(),2);QCOMPARE(selected[0].toMap()["text"].toString(),QString("first"));
+    QCOMPARE(selected[1].toMap()["id"].toString(),second);
+    QVERIFY(QMetaObject::invokeMethod(&model,"aiSources",Q_RETURN_ARG(QVariantList,selected),Q_ARG(QStringList,QStringList{"missing"})));
+    QVERIFY(selected.isEmpty());
+    QVERIFY(model.createText(QString(128*1024+1,'x')));
+    QVERIFY(QMetaObject::invokeMethod(&model,"aiSources",Q_RETURN_ARG(QVariantList,selected),Q_ARG(QStringList,QStringList{model.idAt(0)})));
+    QVERIFY(selected.isEmpty());QVERIFY(!model.status().isEmpty());
+ }
+ void aiResultCopyPreservesOriginalRecords() {
+    DesktopBridge desktop;HistoryModel model(":memory:",&desktop);
+    QVERIFY(model.createText("original"));const auto id=model.idAt(0);
+    bool ok=false;
+    QVERIFY(QMetaObject::invokeMethod(&model,"useAiResult",Q_RETURN_ARG(bool,ok),Q_ARG(QString,QString("generated")),Q_ARG(bool,false)));
+    QVERIFY(ok);QCOMPARE(model.fullText(id),QString("original"));QCOMPARE(model.rowCount(),1);
+    QCOMPARE(model.status(),QString("已复制 AI 结果"));
+ }
  void imageEditInvalidatesOnlyTheEditedPreview() {
     DesktopBridge desktop;HistoryModel model(":memory:",&desktop);
     QVERIFY(model.createText("untouched"));const auto other=model.idAt(0);

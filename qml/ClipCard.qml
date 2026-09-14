@@ -31,7 +31,13 @@ Item {
     readonly property real horizontalInset: 36*unit
     readonly property bool codeSnippet: kind==="text" && /(^|\n)\s*(const |let |var |import |def |function |class |SELECT )/.test(preview)
     readonly property string displayTitle: fileTitle()
+    readonly property string fileExtension: {
+        const dot=displayTitle.lastIndexOf(".")
+        return dot>0 && dot<displayTitle.length-1 ? displayTitle.slice(dot+1).toLowerCase() : ""
+    }
     function fileTitle() {
+        // Finder file-reference URLs contain an object ID, not a filename or extension.
+        if(kind==="file" && (title.startsWith("file:///.file/id=") || preview.startsWith("file:///.file/id="))) return ""
         if(kind!=="file" || (title && !title.startsWith("file:") && title!=="文件" && title!=="文件 / 数据")) return title
         try { return decodeURIComponent(preview.split("\n")[0].split("/").pop().trim()) || title }
         catch(error) { return title }
@@ -86,13 +92,13 @@ Item {
         }
         Image {
             visible: tile.kind==="file" && thumbnail.status!==Image.Ready; anchors.centerIn: parent; width: 120*tile.unit; height: Math.min(parent.height,154*tile.unit)
-            source: visible ? "image://sources/filetype:"+tile.displayTitle.split(".").pop().toLowerCase() : ""; sourceSize: Qt.size(240,308); fillMode: Image.PreserveAspectFit
+            source: visible ? "image://sources/filetype:"+tile.fileExtension : ""; sourceSize: Qt.size(240,308); fillMode: Image.PreserveAspectFit
         }
         Rectangle {
             anchors.fill: parent; radius: 8*tile.unit; visible: tile.kind==="color"; color: visible ? (tile.preview.trim().startsWith("#") ? tile.preview.trim() : "#"+tile.preview.trim()) : "transparent"
         }
     }
-    Text { objectName: "clipMetadata"; visible: (tile.kind!=="image" && !(tile.kind==="file" && thumbnail.status===Image.Ready)) || tile.dimensions.length>0; x: tile.horizontalInset; anchors.bottom: parent.bottom; anchors.bottomMargin: 25*tile.unit; text: (tile.kind==="image" || tile.kind==="file") && thumbnail.status===Image.Ready ? tile.dimensions : tile.codeSnippet ? tile.preview.split("\n").length+" 行代码" : tile.kind==="file" ? tile.displayTitle.split(".").pop().toUpperCase() : tile.preview.length+(tile.preview.length>=1200 ? "+" : "")+" 个字符"; font.pixelSize: 18*tile.unit; color: tile.secondary }
+    Text { objectName: "clipMetadata"; visible: ((tile.kind!=="image" && !(tile.kind==="file" && thumbnail.status===Image.Ready)) || tile.dimensions.length>0) && text.length>0; x: tile.horizontalInset; anchors.bottom: parent.bottom; anchors.bottomMargin: 25*tile.unit; text: (tile.kind==="image" || tile.kind==="file") && thumbnail.status===Image.Ready ? tile.dimensions : tile.codeSnippet ? tile.preview.split("\n").length+" 行代码" : tile.kind==="file" ? tile.fileExtension.toUpperCase() : tile.preview.length+(tile.preview.length>=1200 ? "+" : "")+" 个字符"; font.pixelSize: 18*tile.unit; color: tile.secondary }
     Rectangle {
         objectName: "quickPasteBadge"
         visible: tile.showQuickPaste && tile.quickPasteNumber>0 && !tile.renaming

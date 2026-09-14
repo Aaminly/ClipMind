@@ -320,3 +320,23 @@ bool HistoryStore::rotateImage(const QString& id,int quarterTurns) {
     if(!ok) {lastError=query.lastError().text();db.rollback();return false;}
     if(!db.commit()) {lastError=db.lastError().text();db.rollback();return false;}return true;
 }
+
+QVariantList HistoryStore::aiSources(const QStringList& ids) const {
+    lastError.clear();
+    if(ids.isEmpty() || ids.size()>100) {lastError="请选择 1–100 条记录";return {};}
+    QVariantList result;qsizetype bytes=0;
+    QSqlQuery q(db);
+    q.prepare("SELECT id,substr(title,1,100),CASE WHEN length(CAST(text AS BLOB))<=131072 THEN text ELSE NULL END,kind FROM clips WHERE id=? AND deleted=0");
+    for(const auto& id:ids) {
+        q.bindValue(0,id);
+        if(!q.exec()) {lastError=q.lastError().text();return {};}
+        if(!q.next()) {lastError="所选记录已不存在，请重新选择";return {};}
+        if(q.value(2).isNull()) {lastError="所选文本超过 128 KiB，请减少选择";return {};}
+        const auto text=q.value(2).toString();const auto kind=q.value(3).toString();
+        if(kind=="file" || kind=="data" || text.trimmed().isEmpty()) {lastError="仅支持有文本的记录；图片请先识别文字，文件请复制正文";return {};}
+        bytes+=text.toUtf8().size();
+        if(bytes>128*1024) {lastError="所选文本超过 128 KiB，请减少选择";return {};}
+        result.append(QVariantMap{{"id",id},{"title",q.value(1).toString()},{"text",text}});
+    }
+    return result;
+}

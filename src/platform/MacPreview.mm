@@ -63,7 +63,7 @@ static NSString* ns(const QString& value) { return value.toNSString(); }
     NSArray* labels=@[@"关闭",@"固定",@"分享",@"编辑"];
     for(NSUInteger i=0;i<symbols.count;i++) {
         NSButton* button=[NSButton buttonWithImage:[NSImage imageWithSystemSymbolName:symbols[i] accessibilityDescription:labels[i]] target:self action:@selector(action:)];
-        button.tag=i;button.bordered=NO;button.toolTip=labels[i];button.accessibilityLabel=labels[i];
+        button.tag=i;button.bordered=NO;button.accessibilityLabel=labels[i];
         button.frame=NSMakeRect(i==0?6:600-32*(4-i),366,28,24);
         button.autoresizingMask=NSViewMinYMargin|(i==0?NSViewMaxXMargin:NSViewMinXMargin);
         [self.view addSubview:button];
