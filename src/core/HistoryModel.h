@@ -43,7 +43,7 @@ public:
     Q_INVOKABLE bool importDropToBoard(const QString& text,const QList<QUrl>& urls,const QString& html,const QString& board);
     Clip selectedClip(const QStringList& ids);
     Q_INVOKABLE void startDragItems(const QStringList& ids,QWindow* window=nullptr);
-    Q_INVOKABLE bool shareItems(const QStringList& ids,QWindow* window);
+    Q_INVOKABLE bool shareItems(const QStringList& ids,QWindow* window,const QRectF& anchor);
     Q_INVOKABLE bool copyItems(const QStringList& ids,bool plain=false);
     Q_INVOKABLE bool pasteItems(const QStringList& ids,bool plain=false);
     Q_INVOKABLE bool importDrop(const QString& text,const QList<QUrl>& urls,const QString& html = {});

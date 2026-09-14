@@ -331,7 +331,7 @@ void DesktopBridge::applyMaterial(QWindow* window) {
 
 }
 
-bool DesktopBridge::share(const Clip& clip,QWindow* window) {
+bool DesktopBridge::share(const Clip& clip,QWindow* window,const QRectF& anchor) {
     error.clear(); if(!window || QGuiApplication::platformName()!="cocoa") {error="当前窗口不支持系统分享"; return false;}
     NSArray* items=sharingItems(clip,error); if(!error.isEmpty()) return false;
     NSView* view=(__bridge NSView*)reinterpret_cast<void*>(window->winId());
@@ -339,7 +339,8 @@ bool DesktopBridge::share(const Clip& clip,QWindow* window) {
     state->picker=[[NSSharingServicePicker alloc] initWithItems:items];
     state->sharingDelegate=[[ClipboardSharingDelegate alloc] init]; state->sharingDelegate.bridge=this;
     state->picker.delegate=state->sharingDelegate;
-    [state->picker showRelativeToRect:NSMakeRect(NSMidX(view.bounds),NSMidY(view.bounds),1,1) ofView:view preferredEdge:NSMaxYEdge];
+    const NSRect target=NSMakeRect(anchor.x(),view.isFlipped?anchor.y():view.bounds.size.height-anchor.y()-anchor.height(),anchor.width(),anchor.height());
+    [state->picker showRelativeToRect:target ofView:view preferredEdge:view.isFlipped?NSMinYEdge:NSMaxYEdge];
     return true;
 }
 

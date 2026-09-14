@@ -52,7 +52,7 @@ public:
     bool write(const Clip& clip, bool plain);
     bool canPaste();
     bool sendPaste();
-    bool share(const Clip& clip, QWindow* window);
+    bool share(const Clip& clip, QWindow* window,const QRectF& anchor);
 #ifdef Q_OS_MACOS
     bool startNativeDrag(const Clip& clip,QWindow* window);
 #endif

@@ -19,6 +19,7 @@
 #include "core/HistoryModel.h"
 #include "core/AppSettings.h"
 #include "core/AiClient.h"
+#include "core/LocalWiki.h"
 #include <QTcpServer>
 #include <QTcpSocket>
 #include <QClipboard>
@@ -29,6 +30,7 @@ class MouseTests : public QObject {
     std::unique_ptr<HistoryModel> history;
     std::unique_ptr<AppSettings> settings;
     std::unique_ptr<AiClient> ai;
+    std::unique_ptr<LocalWiki> wiki;
     std::unique_ptr<DesktopBridge> desktop;
     std::unique_ptr<QQmlApplicationEngine> engine;
     QQuickWindow* window=nullptr;
@@ -62,8 +64,10 @@ private slots:
         settings=std::make_unique<AppSettings>(temp.filePath("settings.ini"));
         desktop=std::make_unique<DesktopBridge>();
         ai=std::make_unique<AiClient>(temp.filePath("ai.json"));
+        wiki=std::make_unique<LocalWiki>(temp.filePath("wiki.sqlite"),qEnvironmentVariable("CLIPMIND_LOCAL_WORKER"),qEnvironmentVariable("CLIPMIND_LOCAL_MODELS"));
         engine=std::make_unique<QQmlApplicationEngine>();
         engine->rootContext()->setContextProperty("aiClient",ai.get());
+        engine->rootContext()->setContextProperty("localWiki",wiki.get());
         engine->rootContext()->setContextProperty("systemUiFont",QFontDatabase::systemFont(QFontDatabase::GeneralFont));
         engine->rootContext()->setContextProperty("history",history.get());
         engine->rootContext()->setContextProperty("preferences",settings.get());
@@ -76,7 +80,40 @@ private slots:
         list=window->findChild<QQuickItem*>("historyList"); QVERIFY(list);
         QTRY_VERIFY(tile(2)); QTest::qWait(30);
     }
-    void cleanup() {engine.reset();ai.reset();settings.reset();history.reset();desktop.reset();}
+    void cleanup() {engine.reset();wiki.reset();ai.reset();settings.reset();history.reset();desktop.reset();}
+    void wikiCollectEditAndSaveInBothThemes() {
+        const auto id=history->idAt(0),original=history->fullText(id);
+        QVERIFY(QMetaObject::invokeMethod(window,"openWiki",Q_ARG(QVariant,QVariant(QStringList{id}))));
+        auto* view=window->findChild<QQuickWindow*>("wikiWindow");QVERIFY(view);QVERIFY(view->isVisible());
+        QCOMPARE(wiki->pages().size(),0);
+        QVERIFY(view->property("dirty").toBool());
+        auto* title=view->findChild<QQuickItem*>("wikiTitle");auto* body=view->findChild<QQuickItem*>("wikiBody");
+        auto* save=view->findChild<QQuickItem*>("wikiSave");QVERIFY(title&&body&&save);
+        title->setProperty("text","测试知识页");body->setProperty("text","核对后的正文 [S1]");
+        QVERIFY(QMetaObject::invokeMethod(save,"clicked"));QCOMPARE(wiki->pages().size(),1);
+        QVERIFY(!view->property("dirty").toBool());
+        QCOMPARE(history->fullText(id),original);
+        if(wiki->ready()) {
+            QVERIFY(wiki->search(original.left(100)));QTRY_VERIFY_WITH_TIMEOUT(!wiki->busy(),180000);
+            QVERIFY2(wiki->error().isEmpty(),qPrintable(wiki->error()));QVERIFY(!wiki->hits().isEmpty());
+            QQuickItem* hit=nullptr;
+            const auto findHit=[&]{QList<QQuickItem*> pending{view->contentItem()};while(!pending.isEmpty()) {auto* item=pending.takeLast();if(item->objectName()=="wikiHitPage") {hit=item;return true;}pending.append(item->childItems());}return false;};
+            QTRY_VERIFY(findHit());
+            QVERIFY(hit->isVisible());QVERIFY(QMetaObject::invokeMethod(hit,"clicked"));
+            QCOMPARE(wiki->draft().value("title").toString(),QString("测试知识页"));
+        }
+        for(bool dark:{true,false}) {
+            qApp->styleHints()->setColorScheme(dark?Qt::ColorScheme::Dark:Qt::ColorScheme::Light);
+            view->setProperty("dark",dark);QTest::qWait(80);
+            QVERIFY(body->width()>300);QVERIFY(body->height()>100);
+            if(auto path=qEnvironmentVariable("CLIPBOARD_WIKI_CAPTURE");!path.isEmpty()) QVERIFY(view->grabWindow().save(path+(dark?"-dark.png":"-light.png")));
+        }
+        QVERIFY(wiki->collect(QVariantList{QVariantMap{{"id",id},{"title","补充资料"},{"text",original}}}));
+        auto* merge=view->findChild<QQuickItem*>("wikiMerge");QVERIFY(merge);QVERIFY(merge->isEnabled());
+        body->setProperty("text","不能被合并操作覆盖的手工编辑");
+        QVERIFY(!merge->isEnabled());QVERIFY(view->property("dirty").toBool());
+        wiki->discard();QVERIFY(wiki->draft().isEmpty());QVERIFY(!view->property("dirty").toBool());
+    }
     void aiWindowGeneratesAndCopiesInBothThemes() {
         auto previousHistory=std::move(history);
         history=std::make_unique<HistoryModel>(":memory:",desktop.get());
@@ -394,6 +431,38 @@ private slots:
                 QVERIFY(settings->setValue("theme",theme)); QTest::qWait(50);
                 QVERIFY(window->grabWindow().save(target+"-"+theme+".png"));
             }
+    }
+    void sharingAnchorTracksContextCardAfterScrolling() {
+        QVERIFY(window->metaObject()->indexOfMethod("shareSelection()")>=0);
+        for(const qreal offset:{qreal(0),qreal(264)}) {
+            list->setProperty("contentX",offset);QTest::qWait(30);
+            const int index=offset==0 ? 0 : 2;
+            QVERIFY(QMetaObject::invokeMethod(window,"captureContext",Q_ARG(QVariant,index)));
+            QVariant anchor;
+            QVERIFY(QMetaObject::invokeMethod(window,"shareAnchor",Q_RETURN_ARG(QVariant,anchor),Q_ARG(QVariant,window->property("menuItemId"))));
+            const auto expected=QRectF(tile(index)->mapToItem(window->contentItem(),QPointF()),tile(index)->size());
+            QCOMPARE(anchor.toRectF(),expected);
+        }
+    }
+    void textPreviewHasNoDuplicateHeader() {
+        auto* preview=window->findChild<QQuickWindow*>("textPreviewWindow");QVERIFY(preview);
+        auto* toolbar=preview->findChild<QQuickItem*>("textEditingToolbar");QVERIFY(toolbar);
+        auto* content=preview->findChild<QQuickItem*>("textWindowContent");QVERIFY(content);
+        for(const auto& theme:{QString("dark"),QString("light")}) {
+            QVERIFY(settings->setValue("theme",theme));
+            QVERIFY(QMetaObject::invokeMethod(preview,"loadText",Q_ARG(QVariant,QString("Preview content"))));
+            preview->show();QTest::qWait(30);
+            QVERIFY(!toolbar->isVisible());
+            QVERIFY(content->mapToScene(QPointF()).y()<=12);
+            QCOMPARE(preview->title(),QString("预览"));
+            if(auto path=qEnvironmentVariable("CLIPBOARD_TEXT_PREVIEW_CAPTURE");!path.isEmpty())
+                QVERIFY(preview->grabWindow().save(path+"-"+theme+".png"));
+            preview->hide();
+        }
+        auto* editor=window->findChild<QQuickWindow*>("textEditorWindow");QVERIFY(editor);
+        editor->show();QTest::qWait(30);
+        QVERIFY(editor->findChild<QQuickItem*>("textEditingToolbar")->isVisible());
+        editor->hide();
     }
     void searchWithTextStaysExpandedAfterBlur() {
         auto* search=named("searchField"); QVERIFY(search);

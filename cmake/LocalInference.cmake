@@ -1,0 +1,20 @@
+include(FetchContent)
+set(BUILD_SHARED_LIBS OFF CACHE BOOL "" FORCE)
+set(LLAMA_BUILD_COMMON OFF CACHE BOOL "" FORCE)
+set(LLAMA_BUILD_TESTS OFF CACHE BOOL "" FORCE)
+set(LLAMA_BUILD_EXAMPLES OFF CACHE BOOL "" FORCE)
+set(LLAMA_BUILD_TOOLS OFF CACHE BOOL "" FORCE)
+set(LLAMA_BUILD_SERVER OFF CACHE BOOL "" FORCE)
+set(LLAMA_BUILD_APP OFF CACHE BOOL "" FORCE)
+set(LLAMA_CURL OFF CACHE BOOL "" FORCE)
+set(GGML_NATIVE OFF CACHE BOOL "" FORCE)
+set(GGML_METAL_EMBED_LIBRARY ON CACHE BOOL "" FORCE)
+FetchContent_Declare(llama_cpp
+    URL https://github.com/ggml-org/llama.cpp/archive/41abbfd599fbdd3470fcae0a1fb6530ad8403cd7.tar.gz
+    URL_HASH SHA256=28af4b8f7380ba484c1ffd21b0a8516f6cd6cca0310a9f3ef80e6885f897ce25
+    DOWNLOAD_EXTRACT_TIMESTAMP TRUE)
+FetchContent_MakeAvailable(llama_cpp)
+add_executable(clipboard_local_inference "${CMAKE_CURRENT_LIST_DIR}/../src/local_inference_main.cpp")
+set_target_properties(clipboard_local_inference PROPERTIES OUTPUT_NAME ClipMindLocalInference)
+target_compile_features(clipboard_local_inference PRIVATE cxx_std_17)
+target_link_libraries(clipboard_local_inference PRIVATE Qt6::Core llama)

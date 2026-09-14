@@ -4,6 +4,7 @@
 #include "core/ClipboardFormats.h"
 #include "core/AppSettings.h"
 #include "core/AiClient.h"
+#include "core/LocalWiki.h"
 #include "platform/DesktopBridge.h"
 #include <QApplication>
 #include <QTranslator>
@@ -137,6 +138,13 @@ int main(int argc,char** argv) {
     }
     AppSettings preferences(directory+"/settings.ini");
     AiClient aiClient(directory+"/ai.json");
+    LocalWiki localWiki(directory+"/wiki.sqlite",QCoreApplication::applicationDirPath()+
+#ifdef Q_OS_WIN
+        "/ClipMindLocalInference.exe",QCoreApplication::applicationDirPath()+"/models"
+#else
+        "/ClipMindLocalInference",QCoreApplication::applicationDirPath()+"/../Resources/models"
+#endif
+    );
     if(smoke && app.arguments().contains("--light")) preferences.setValue("theme","light");
     if(designPreview) preferences.setValue("theme",app.arguments().contains("--dark")?"dark":"light");
     auto applyTheme=[&] {
@@ -169,6 +177,7 @@ int main(int argc,char** argv) {
 #endif
     );
     engine.rootContext()->setContextProperty("aiClient",&aiClient);
+    engine.rootContext()->setContextProperty("localWiki",&localWiki);
     engine.rootContext()->setContextProperty("history",&history);
     engine.rootContext()->setContextProperty("preferences",&preferences);
     engine.rootContext()->setContextProperty("desktop",isolated ? static_cast<QObject*>(nullptr) : &desktop);

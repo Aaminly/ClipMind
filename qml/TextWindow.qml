@@ -5,6 +5,7 @@ import QtQuick.Layouts
 
 Window {
     id: window
+    objectName: readOnly ? "textPreviewWindow" : "textEditorWindow"
     width: 520; height: 370; minimumWidth: 360; minimumHeight: 260
     title: readOnly ? "预览" : itemId ? "编辑文本" : "新建文本"
     flags: Qt.Dialog | Qt.WindowStaysOnTopHint
@@ -24,10 +25,9 @@ Window {
     ColumnLayout {
         anchors.fill: parent; anchors.margins: 12; spacing: 10
         RowLayout {
+            objectName: "textEditingToolbar"
+            visible: !window.readOnly
             Layout.fillWidth: true
-            Button { text: window.readOnly ? "关闭" : "取消"; flat: true; onClicked: window.hide() }
-            Item { Layout.fillWidth: true }
-            Text { visible: window.readOnly; text: window.title; color: window.dark ? "#eeeef0" : "#333336"; font.pixelSize: 13; font.weight: Font.DemiBold }
             Row {
                 visible: !window.readOnly
                 Repeater {
@@ -61,7 +61,7 @@ Window {
             visible: window.imageSource.toString().length===0
             Layout.fillWidth: true; Layout.fillHeight: true
             TextArea {
-                id: textEdit; readOnly: window.readOnly; selectByMouse: true; wrapMode: TextEdit.Wrap; textFormat: TextEdit.PlainText
+                id: textEdit; objectName: "textWindowContent"; readOnly: window.readOnly; selectByMouse: true; wrapMode: TextEdit.Wrap; textFormat: TextEdit.PlainText
                 font.pixelSize: 15; color: window.dark ? "#f3f3f4" : "#242426"; padding: 16; placeholderText: "输入文本…"
                 background: Rectangle { radius: 8; color: window.dark ? "#1d1d1f" : "#ffffff" }
                 Accessible.name: window.readOnly ? "内容预览" : "文本内容"

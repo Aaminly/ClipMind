@@ -1,0 +1,34 @@
+{
+  "runtime": {
+    "repository": "https://github.com/ggml-org/llama.cpp",
+    "revision": "41abbfd599fbdd3470fcae0a1fb6530ad8403cd7",
+    "license": "MIT",
+    "archiveSha256": "28af4b8f7380ba484c1ffd21b0a8516f6cd6cca0310a9f3ef80e6885f897ce25"
+  },
+  "models": [
+    {
+      "role": "generation",
+      "repository": "Qwen/Qwen3-1.7B-GGUF",
+      "revision": "90862c4b9d2787eaed51d12237eafdfe7c5f6077",
+      "file": "Qwen3-1.7B-Q8_0.gguf",
+      "sha256": "061b54daade076b5d3362dac252678d17da8c68f07560be70818cace6590cb1a",
+      "bytes": 1834426016,
+      "license": "Apache-2.0",
+      "licenseUrl": "https://huggingface.co/Qwen/Qwen3-1.7B-GGUF/raw/90862c4b9d2787eaed51d12237eafdfe7c5f6077/LICENSE",
+      "attribution": "Qwen Team, Alibaba Cloud",
+      "modelCard": "https://huggingface.co/Qwen/Qwen3-1.7B-GGUF/blob/90862c4b9d2787eaed51d12237eafdfe7c5f6077/README.md"
+    },
+    {
+      "role": "embedding",
+      "repository": "Qwen/Qwen3-Embedding-0.6B-GGUF",
+      "revision": "370f27d7550e0def9b39c1f16d3fbaa13aa67728",
+      "file": "Qwen3-Embedding-0.6B-Q8_0.gguf",
+      "sha256": "06507c7b42688469c4e7298b0a1e16deff06caf291cf0a5b278c308249c3e439",
+      "bytes": 639150592,
+      "license": "Apache-2.0",
+      "licenseUrl": "https://www.apache.org/licenses/LICENSE-2.0.txt",
+      "attribution": "Qwen Team, Alibaba Cloud",
+      "modelCard": "https://huggingface.co/Qwen/Qwen3-Embedding-0.6B-GGUF/blob/370f27d7550e0def9b39c1f16d3fbaa13aa67728/README.md"
+    }
+  ]
+}

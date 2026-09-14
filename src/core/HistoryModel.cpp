@@ -336,11 +336,11 @@ bool HistoryModel::pasteItems(const QStringList& ids,bool plain) {
     return beginPasteClip(selectedClip(ids),plain || plainByDefault);
 }
 
-bool HistoryModel::shareItems(const QStringList& ids,QWindow* window) {
+bool HistoryModel::shareItems(const QStringList& ids,QWindow* window,const QRectF& anchor) {
     if(!desktop || !window || ids.isEmpty()) {setStatus("请选择要分享的记录"); return false;}
     auto clip=ids.size()==1?store.get(ids.first()):selectedClip(ids);
     if(clip.parts.isEmpty()) return false;
-    if(!desktop->share(clip,window)) {setStatus(desktop->lastError()); return false;}
+    if(!desktop->share(clip,window,anchor)) {setStatus(desktop->lastError()); return false;}
     return true;
 }
 

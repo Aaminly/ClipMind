@@ -209,7 +209,7 @@ static winrt::fire_and_forget fillShare(winrt::Windows::ApplicationModel::DataTr
     } catch(const winrt::hresult_error& e) {request.FailWithDisplayText(e.message());}
     deferral.Complete();
 }
-bool DesktopBridge::share(const Clip& clip,QWindow* window) {
+bool DesktopBridge::share(const Clip& clip,QWindow* window,const QRectF&) {
     error.clear(); if(!window || clip.parts.isEmpty()) {error="请选择可分享的内容"; return false;}
     try {
         using namespace winrt::Windows::ApplicationModel::DataTransfer;

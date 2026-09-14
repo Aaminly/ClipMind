@@ -56,9 +56,21 @@ ApplicationWindow {
         if(state===Qt.ApplicationActive) sharingActive=false
         else if(!sharingActive && history.draggedIds.length===0 && !(desktop && desktop.nativePreviewActive())) root.dismissPanel()
     }
-    function shareSelection() {
+    function shareAnchor(id) {
+        for(let index=0;index<cards.count;index++) if(history.idAt(index)===id) {
+            const item=cards.itemAtIndex(index)
+            if(!item) return Qt.rect(0,0,0,0)
+            const point=item.mapToItem(root.contentItem,0,0)
+            return Qt.rect(point.x,point.y,item.width,item.height)
+        }
+        return Qt.rect(0,0,0,0)
+    }
+    function shareSelection() { shareItemsAt(selectedItems(),selectedId) }
+    function shareItemsAt(ids,id) {
+        const anchor=shareAnchor(id)
+        if(anchor.width===0) return
         sharingActive=true
-        if(!history.shareItems(root.selectedItems(),root)) sharingActive=false
+        if(!history.shareItems(ids,root,anchor)) sharingActive=false
     }
     readonly property bool searching: search.activeFocus || search.text.length>0
     property bool pendingSearchPaste: false
@@ -156,7 +168,12 @@ ApplicationWindow {
             onActivated: root.quickPasteRequested(index%9,index>=9)
         }
     }
-    readonly property bool settingsVisible: settingsWindow.visible || aiWindow.visible
+    readonly property bool settingsVisible: settingsWindow.visible || aiWindow.visible || wikiWindow.visible
+    function openWiki(ids) {
+        if(wikiWindow.dirty || localWiki.busy) {wikiWindow.reveal();return}
+        if(ids.length) {const sources=history.aiSources(ids);if(!sources.length || !localWiki.collect(sources)) return}
+        root.dismissPanel();wikiWindow.reveal()
+    }
     function openAi(ids) {
         const sources=history.aiSources(ids)
         if(!sources.length) return
@@ -333,6 +350,7 @@ ApplicationWindow {
         onClosed: finishRename()
         MenuItem { text: "粘贴"; onTriggered: history.pasteItems(root.menuIds) }
         MenuItem { objectName: "aiActionMenu"; text: root.menuIds.length>1 ? "AI 多条合成…" : "AI 粘贴…"; onTriggered: root.openAi(root.menuIds) }
+        MenuItem { objectName: "wikiCollectAction"; text: "加入本地 Wiki…"; onTriggered: root.openWiki(root.menuIds) }
         MenuItem { text: "粘贴为纯文本"; onTriggered: history.pasteItems(root.menuIds,true) }
         MenuItem { text: root.menuIds.length>1 ? "复制所选记录" : "复制"; onTriggered: history.copyItems(root.menuIds) }
         MenuSeparator {}
@@ -353,7 +371,7 @@ ApplicationWindow {
             }
             MenuItem { text: "移出收藏夹"; onTriggered: history.moveItemsToBoard(root.menuIds,"") }
         }
-        MenuItem { text: "分享…"; onTriggered: { root.sharingActive=true; if(!history.shareItems(root.menuIds,root)) root.sharingActive=false } }
+        MenuItem { text: "分享…"; onTriggered: root.shareItemsAt(root.menuIds,root.menuItemId) }
         MenuItem { text: "加入粘贴队列"; onTriggered: { for(const id of root.menuIds) history.enqueue(id) } }
         MenuSeparator {}
         MenuItem { text: root.menuIds.length>1 ? "删除所选 "+root.menuIds.length+" 条" : "删除"; onTriggered: history.removeItems(root.menuIds) }
@@ -374,6 +392,7 @@ ApplicationWindow {
         MenuItem { text: history.paused ? "继续记录" : "暂停记录"; onTriggered: history.paused=!history.paused }
         MenuItem { text: "暂停一小时"; onTriggered: { preferences.setValue("pauseUntil",Date.now()+3600000); history.paused=true } }
         MenuItem { text: "设置…"; onTriggered: root.openSettings() }
+        MenuItem { objectName: "wikiBrowseAction"; text: "个人 Wiki…"; onTriggered: root.openWiki([]) }
         MenuItem { text: "撤销删除"; enabled: history.canUndo; onTriggered: history.undoDelete() }
         Menu {
         popupType: Popup.Native
@@ -406,6 +425,7 @@ ApplicationWindow {
     }
     FileDialog { id: importDialog; title: "导入 ClipMind 归档"; nameFilters: ["ClipMind (*.aiclip)"]; onAccepted: history.importFile(selectedFile) }
     FileDialog { id: exportDialog; title: "导出 ClipMind 归档"; fileMode: FileDialog.SaveFile; defaultSuffix: "aiclip"; nameFilters: ["ClipMind (*.aiclip)"]; onAccepted: history.exportFile(selectedFile) }
+    WikiWindow { id: wikiWindow; dark: root.dark }
     SettingsWindow { id: settingsWindow; dark: root.dark }
     AiWindow { id: aiWindow; dark: root.dark; onConfigureRequested: {settingsWindow.page=3;root.openSettings()} }
     TextWindow { id: editor; dark: root.dark }
