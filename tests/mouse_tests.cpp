@@ -1,6 +1,7 @@
 #include <QtTest>
 #include <QQmlExpression>
 #include <QApplication>
+#include <QFontDatabase>
 #include <QQmlApplicationEngine>
 #include <QQmlContext>
 #include <QQmlComponent>
@@ -51,6 +52,7 @@ private slots:
         for(int i=0;i<30;i++) QVERIFY(history->createText(QString("Mouse test record %1").arg(i)));
         settings=std::make_unique<AppSettings>(temp.filePath("settings.ini"));
         engine=std::make_unique<QQmlApplicationEngine>();
+        engine->rootContext()->setContextProperty("systemUiFont",QFontDatabase::systemFont(QFontDatabase::GeneralFont));
         engine->rootContext()->setContextProperty("history",history.get());
         engine->rootContext()->setContextProperty("preferences",settings.get());
         engine->rootContext()->setContextProperty("desktop",static_cast<QObject*>(nullptr));
@@ -58,7 +60,7 @@ private slots:
         engine->load(QUrl::fromLocalFile(QStringLiteral(CLIPBOARD_QML_DIR "/Main.qml")));
         QVERIFY(!engine->rootObjects().isEmpty());
         window=qobject_cast<QQuickWindow*>(engine->rootObjects().first()); QVERIFY(window);
-        window->setWidth(800); window->setHeight(280); window->show();
+        window->setWidth(800); window->setHeight(324); window->show();
         list=window->findChild<QQuickItem*>("historyList"); QVERIFY(list);
         QTRY_VERIFY(tile(2)); QTest::qWait(30);
     }
@@ -106,37 +108,184 @@ private slots:
             QVERIFY(settings->setValue("theme",theme));
             const auto surface=window->property("surface").value<QColor>();
             QVERIFY(surface.alphaF()>=0 && surface.alphaF()<0.2);
-            QCOMPARE(window->height(),280);
+            QCOMPARE(window->height(),324);
+        }
+    }
+    void panelMotionCanReverseWithoutHidingReopenedPanel() {
+        QVERIFY(QMetaObject::invokeMethod(window,"presentPanel",Q_ARG(QVariant,100)));
+        QVERIFY(window->isVisible()); QVERIFY(window->y()>100);
+        QTRY_COMPARE(window->y(),100);
+        QVERIFY(QMetaObject::invokeMethod(window,"dismissPanel"));
+        QTest::qWait(50); QVERIFY(window->isVisible()); QVERIFY(window->y()>100);
+        QVERIFY(QMetaObject::invokeMethod(window,"presentPanel",Q_ARG(QVariant,100)));
+        QTRY_COMPARE(window->y(),100); QTest::qWait(220); QVERIFY(window->isVisible());
+        QVERIFY(QMetaObject::invokeMethod(window,"dismissPanel")); QTRY_VERIFY(!window->isVisible());
+    }
+    void cardDividersSplitTheGapAndContentInsetsMatch() {
+        auto* first=tile(0);auto* second=tile(1);QVERIFY(first);QVERIFY(second);
+        auto* divider=first->findChild<QQuickItem*>("cardDivider");QVERIFY(divider);
+        const qreal split=divider->mapToScene(QPointF(divider->width()/2,0)).x();
+        const qreal firstRight=first->mapToScene(QPointF(first->width(),0)).x();
+        const qreal secondLeft=second->mapToScene(QPointF(0,0)).x();
+        QCOMPARE(split-firstRight,12.0);QCOMPARE(secondLeft-split,12.0);
+        QCOMPARE(first->mapToScene(QPointF(0,0)).x(),split-firstRight);
+        for(const auto* name:{"sourceByline","cardContent"}) {
+            auto* left=first->findChild<QQuickItem*>(name);auto* right=second->findChild<QQuickItem*>(name);
+            QVERIFY(left);QVERIFY(right);
+            const auto leftEdge=left->mapToScene(QPointF(left->width(),0)).x();
+            const auto rightEdge=right->mapToScene(QPointF(0,0)).x();
+            QVERIFY(qAbs((split-leftEdge)-(rightEdge-split))<0.01);
+        }
+    }
+    void panelUsesPasteDimensionsWithoutScalingContent() {
+        QCOMPARE(window->height(),324);
+        QCOMPARE(list->mapToScene(QPointF(0,0)),QPointF(12,72));
+        QCOMPARE(list->height(),240.0);
+        QCOMPARE(window->height()-list->y()-list->height(),12.0);
+        QCOMPARE(tile(0)->size(),QSizeF(240,240));
+        QCOMPARE(tile(1)->mapToScene(QPointF(0,0)).x()-tile(0)->mapToScene(QPointF(0,0)).x(),264.0);
+        const auto fontScale=window->property("designScale").toDouble();
+        window->setWidth(1261);QTest::qWait(30);
+        QCOMPARE(tile(0)->size(),QSizeF(240,240));
+        QCOMPARE(window->property("designScale").toDouble(),fontScale);
+    }
+    void searchLosesFocusOnOutsideClick() {
+        const auto board=history->createBoard("Focus target","#4c9aff");
+        QTRY_VERIFY(named("boardTab_"+board)); QTest::qWait(30);
+        auto* search=named("searchField"); QVERIFY(search);
+        for(const auto& theme:{QString("dark"),QString("light")}) {
+            QVERIFY(settings->setValue("theme",theme));
+            for(int target=0;target<4;++target) {
+                search->forceActiveFocus(); QTRY_VERIFY(search->hasActiveFocus()); QTest::qWait(30);
+                const auto inside=search->mapToScene(QPointF(search->width()/2,16)).toPoint();
+                QTest::mouseClick(window,Qt::LeftButton,Qt::NoModifier,inside);
+                QVERIFY(search->hasActiveFocus());
+                const auto outside=target==0 ? QPoint(15,20) : target==1
+                    ? named("boardTab_"+board)->mapToScene(QPointF(25,16)).toPoint() : target==2 ? body(0) : QPoint(790,270);
+                QTest::mouseClick(window,Qt::LeftButton,Qt::NoModifier,outside);
+                QVERIFY2(!search->hasActiveFocus(),qPrintable(theme+QString::number(target)));
+                if(target==1) { QCOMPARE(history->boardId(),board); history->setBoardId(""); QTRY_VERIFY(tile(0)); }
+            }
         }
     }
     void favoritesCanBeReorderedWithMouse() {
         const auto a=history->createBoard("First","#112233"), b=history->createBoard("Second","#445566");
-        QVERIFY(QMetaObject::invokeMethod(window,"showBoards"));
         QCoreApplication::processEvents();
-        QTRY_VERIFY(named("boardRow_"+a)); QTest::qWait(30);
-        auto* first=named("boardRow_"+a);
-        auto* second=named("boardRow_"+b);
+        QTRY_VERIFY(named("boardTab_"+a)); QTest::qWait(30);
+        auto* first=named("boardTab_"+a);
+        auto* second=named("boardTab_"+b);
         QVERIFY(first); QVERIFY(second);
-        const QPoint from=first->mapToScene(QPointF(90,16)).toPoint(), to=second->mapToScene(QPointF(90,24)).toPoint();
+        const QPoint from=first->mapToScene(QPointF(first->width()/2,first->height()/2)).toPoint(), to=second->mapToScene(QPointF(second->width()/2,second->height()/2)).toPoint();
         QTest::mousePress(window,Qt::LeftButton,Qt::NoModifier,from);
         QTest::mouseMove(window,to,30);
+        QVERIFY(first->property("dragShift").toDouble()>0);
+        QVERIFY(second->property("dragShift").toDouble()<0);
         QTest::mouseRelease(window,Qt::LeftButton,Qt::NoModifier,to);
         QTRY_COMPARE(history->boards().first().toMap().value("id").toString(),b);
+        QCOMPARE(history->boardId(),QString());
+        history->setBoardId(a);
+        QCoreApplication::processEvents();
+        first=named("boardTab_"+a);
+        const QPoint back=first->mapToScene(QPointF(first->width()/2,first->height()/2)).toPoint();
+        const QPoint edge=named("clipboardTab")->mapToScene(QPointF(5,16)).toPoint();
+        QTest::mousePress(window,Qt::LeftButton,Qt::NoModifier,back);
+        QTest::mouseMove(window,edge,30);
+        QTest::mouseRelease(window,Qt::LeftButton,Qt::NoModifier,edge);
+        QTRY_COMPARE(history->boards().first().toMap().value("id").toString(),a);
+        QCOMPARE(history->boardId(),a);
+        window->hide(); window->show();
+        QCOMPARE(history->boards().first().toMap().value("id").toString(),a);
+        QCOMPARE(history->boardId(),a);
     }
     void externalDropGoesToHoveredBoard() {
         const auto board=history->createBoard("Drop target","#112233");
-        QVERIFY(QMetaObject::invokeMethod(window,"showBoards")); QTRY_VERIFY(named("boardRow_"+board)); QTest::qWait(30);
-        const QPoint pos=named("boardRow_"+board)->mapToScene(QPointF(60,16)).toPoint();
+        QTRY_VERIFY(named("boardTab_"+board)); QTest::qWait(30);
+        const QPoint pos=named("boardTab_"+board)->mapToScene(QPointF(60,16)).toPoint();
         QMimeData mime; mime.setText("external board drop");
         QDragEnterEvent enter(pos,Qt::CopyAction,&mime,Qt::LeftButton,Qt::NoModifier); QCoreApplication::sendEvent(window,&enter);
         QDropEvent drop(pos,Qt::CopyAction,&mime,Qt::LeftButton,Qt::NoModifier); QCoreApplication::sendEvent(window,&drop); QCoreApplication::processEvents();
         history->setBoardId(board); QCOMPARE(history->rowCount(),1); QCOMPARE(history->fullText(history->idAt(0)),QString("external board drop"));
     }
-    void favoritesStayUnderTheirTabAfterResize() {
-        window->setWidth(2560); QTest::qWait(30);
-        QVERIFY(QMetaObject::invokeMethod(window,"showBoards")); QTest::qWait(30);
-        auto* popup=window->findChild<QObject*>("boardPicker"); auto* tab=named("favoritesTab"); QVERIFY(popup); QVERIFY(tab);
-        QVERIFY(std::abs(popup->property("x").toDouble()-tab->mapToScene(QPointF()).x())<1);
+    void boardTabsSwitchContentAndKeepSelectionOnReopen() {
+        auto* clipboard=named("clipboardTab"); QVERIFY(clipboard);
+        QVERIFY(clipboard->property("checked").toBool());
+        const auto record=history->idAt(0);
+        const auto board=history->createBoard("AI","#5aa9f5");
+        QVERIFY(history->moveToBoard(record,board));
+        QTRY_VERIFY(named("boardTab_"+board));
+        auto* tab=named("boardTab_"+board);
+        QTest::mouseClick(window,Qt::LeftButton,Qt::NoModifier,tab->mapToScene(QPointF(tab->width()/2,tab->height()/2)).toPoint());
+        QCOMPARE(history->boardId(),board); QCOMPARE(history->rowCount(),1); QCOMPARE(history->idAt(0),record);
+        QVERIFY(tab->property("checked").toBool()); QVERIFY(!clipboard->property("checked").toBool());
+        window->hide(); history->refresh(); window->show(); QTest::qWait(30);
+        QCOMPARE(history->boardId(),board); QVERIFY(tab->property("checked").toBool());
+        QTest::mouseClick(window,Qt::LeftButton,Qt::NoModifier,clipboard->mapToScene(QPointF(clipboard->width()/2,clipboard->height()/2)).toPoint());
+        QVERIFY(history->boardId().isEmpty()); QCOMPARE(history->rowCount(),30);
+        QVERIFY(clipboard->property("checked").toBool());
+        if(auto target=qEnvironmentVariable("CLIPBOARD_TOOLBAR_CAPTURE"); !target.isEmpty()) {
+            history->createBoard("Data","#4dca63"); history->createBoard("Scripts","#ff4975");
+            window->setWidth(1261);
+            for(const auto& theme:{QString("dark"),QString("light")}) {
+                QVERIFY(settings->setValue("theme",theme)); QTest::qWait(50);
+                QVERIFY(window->grabWindow().save(target+"-"+theme+".png"));
+            }
+        }
+    }
+    void boardEditingEndsLikePaste_data() {
+        QTest::addColumn<QString>("action");
+        for(const auto& action:{"enter","escape","blank","tab","search","hide","empty"})
+            QTest::newRow(action)<<QString(action);
+    }
+    void boardEditingEndsLikePaste() {
+        auto* add=named("addBoardButton"); QVERIFY(add);
+        QTest::mouseClick(window,Qt::LeftButton,Qt::NoModifier,add->mapToScene(QPointF(add->width()/2,add->height()/2)).toPoint());
+        QCOMPARE(history->boards().size(),1);
+        const auto board=history->boards().first().toMap();
+        const auto id=board.value("id").toString();
+        QTRY_VERIFY(named("boardName_"+id));
+        auto* name=named("boardName_"+id); QTRY_VERIFY(name->hasActiveFocus());
+        QFETCH(QString,action);
+        name->setProperty("text",action=="empty" ? "" : "Renamed");
+        if(action=="enter" || action=="empty") QTest::keyClick(window,Qt::Key_Return);
+        else if(action=="escape") QTest::keyClick(window,Qt::Key_Escape);
+        else if(action=="blank") QTest::mouseClick(window,Qt::LeftButton,Qt::NoModifier,QPoint(15,20));
+        else if(action=="tab") {
+            auto* tab=named("boardTab_"+id);
+            QTest::mouseClick(window,Qt::LeftButton,Qt::NoModifier,tab->mapToScene(QPointF(8,tab->height()/2)).toPoint());
+            QTest::qWait(30);
+            auto* clipboard=named("clipboardTab");
+            QTest::mouseClick(window,Qt::LeftButton,Qt::NoModifier,clipboard->mapToScene(QPointF(10,clipboard->height()/2)).toPoint());
+        } else if(action=="search") {
+            auto* search=named("searchField");
+            QTest::mouseClick(window,Qt::LeftButton,Qt::NoModifier,search->mapToScene(QPointF(search->width()/2,search->height()/2)).toPoint());
+        } else {window->hide(); window->show();}
+        QTRY_VERIFY(!named("boardName_"+id) || !named("boardName_"+id)->isVisible());
+        QVERIFY(window->isVisible());
+        QCOMPARE(history->boards().first().toMap().value("name").toString(),action=="escape" || action=="empty" ? QString("未命名") : QString("Renamed"));
+        QCOMPARE(history->boards().first().toMap().value("color"),board.value("color"));
+        QVERIFY(history->boardId().isEmpty());
+    }
+    void doubleClickBoardEditsAndEscapeRestoresName() {
+        const auto id=history->createBoard("AI","#5aa9f5");
+        QTRY_VERIFY(named("boardTab_"+id));
+        auto* tab=named("boardTab_"+id);
+        QTest::mouseDClick(window,Qt::LeftButton,Qt::NoModifier,tab->mapToScene(QPointF(tab->width()/2,tab->height()/2)).toPoint());
+        QTRY_VERIFY(named("boardName_"+id)->hasActiveFocus());
+        named("boardName_"+id)->setProperty("text","Cancelled");
+        QTest::keyClick(window,Qt::Key_Escape);
+        QTRY_VERIFY(!named("boardName_"+id)->isVisible());
+        QCOMPARE(history->boards().first().toMap().value("name").toString(),QString("AI"));
+        QVERIFY(window->isVisible());
+    }
+    void boardTabsStayUsableWhenNamesOverflow() {
+        for(int i=0;i<12;++i) history->createBoard(QString("Long collection %1").arg(i),"#5aa9f5");
+        QTest::qWait(30);
+        auto* add=named("addBoardButton"); auto* tabs=named("boardTabs"); QVERIFY(add); QVERIFY(tabs);
+        QVERIFY(tabs->width()<window->width());
+        const auto position=add->mapToScene(QPointF(add->width()/2,add->height()/2)).toPoint();
+        QVERIFY(position.x()>0 && position.x()<window->width());
+        QTest::mouseClick(window,Qt::LeftButton,Qt::NoModifier,position);
+        QCOMPARE(history->boards().size(),13);
     }
     void imageGroupCanStartInternalDrag() {
         Clip first; first.kind="image"; first.title="one"; first.created=1; first.parts={{{"image/png","image-one"}}};

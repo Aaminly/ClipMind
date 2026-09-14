@@ -22,6 +22,7 @@ public:
     void finishPreviewEdit(const QString& error={});
     bool previewContains(const QPoint& position) const;
     static void applyMaterial(QWindow* window);
+    static void hidePanel(QWindow* window);
     static void dismissOnOutsidePress(QWindow* window,const QPoint& position);
     Q_INVOKABLE bool supportsWindowSharing() const;
     static bool setWindowSharing(QWindow* window,bool allow);

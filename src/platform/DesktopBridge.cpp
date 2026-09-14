@@ -30,8 +30,14 @@ bool DesktopBridge::setShortcuts(const QString& show,const QString& stack) {
     return false;
 }
 
+void DesktopBridge::hidePanel(QWindow* window) {
+    if(!window) return;
+    if(window->metaObject()->indexOfMethod("dismissPanel()")>=0) QMetaObject::invokeMethod(window,"dismissPanel");
+    else window->hide();
+}
+
 void DesktopBridge::togglePanel(QWindow* window) {
-    if(window && window->isVisible()) window->hide(); else requestShow();
+    if(window && window->isVisible() && !window->property("panelClosing").toBool()) hidePanel(window); else requestShow();
 }
 
 void DesktopBridge::dismissOnOutsidePress(QWindow* window,const QPoint& position) {
@@ -40,7 +46,7 @@ void DesktopBridge::dismissOnOutsidePress(QWindow* window,const QPoint& position
         if(!candidate->isVisible() || !candidate->frameGeometry().contains(position)) continue;
         for(auto* parent=candidate->transientParent();parent;parent=parent->transientParent()) if(parent==window) return;
     }
-    window->hide();
+    hidePanel(window);
 }
 
 #ifndef Q_OS_MACOS

@@ -8,6 +8,8 @@ Window {
     title: "AIClipboard 设置"; flags: Qt.Window | Qt.FramelessWindowHint
     objectName: "settingsWindow"
     readonly property string uiFont: Qt.platform.os==="osx" ? "PingFang SC" : "Segoe UI"
+    property bool nativeGlass: false
+    readonly property real cornerRadius: 26
     property bool dark: false
     property int page: 0
     property string selectedExcludedApp: ""
@@ -15,7 +17,7 @@ Window {
     readonly property color ink: dark ? "#dedede" : "#262932"
     readonly property color muted: dark ? "#a0a1a3" : "#697080"
     color: "transparent"
-    Rectangle { anchors.fill: parent; radius: 26; color: root.dark ? "#1e2022" : "#f5f5f7"; border.width: 1; border.color: root.dark ? "#535557" : "#d6d8de" }
+    Rectangle { anchors.fill: parent; radius: root.cornerRadius; color: root.nativeGlass ? "transparent" : (root.dark ? "#1e2022" : "#f5f5f7"); border.width: root.nativeGlass ? 0 : 1; border.color: root.dark ? "#535557" : "#d6d8de" }
     onVisibleChanged: if(visible && desktop) {desktop.keepWindowOnScreen(root);preferences.setValue("launchAtLogin",desktop.launchAtLogin())}
     function saveShortcut(key,value) {
         feedback=preferences.shortcutConflict(value,key)
@@ -85,12 +87,12 @@ Window {
         }
         RowLayout { id: right; anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter; spacing: 8 }
     }
-    component ActionButton: Button { font.family: root.uiFont; font.pixelSize: 12 }
-    component OptionMenu: ComboBox { implicitWidth: 140; font.family: root.uiFont; font.pixelSize: 12 }
+    component ActionButton: Button { font.family: root.uiFont; font.pixelSize: 13; implicitHeight: 28; implicitWidth: Math.max(80,implicitContentWidth+28) }
+    component OptionMenu: ComboBox { implicitWidth: 140; font.family: root.uiFont; font.pixelSize: 13 }
     component Toggle: Switch { padding: 0; scale: Qt.platform.os==="osx" ? 0.64 : 1; transformOrigin: Item.Right; Accessible.name: parent.parent.label || text }
     component Choice: RadioButton { font.family: root.uiFont; font.pixelSize: 13; padding: 0 }
     Rectangle {
-        objectName: "settingsSidebar"; x: 8; y: 8; width: 200; height: parent.height-16; radius: 18; color: root.dark ? "#1b1d1d" : "#e8e8e8"; border.width: 1; border.color: root.dark ? "#3a3b3d" : "#d2d2d4"
+        objectName: "settingsSidebar"; x: 8; y: 8; width: 200; height: parent.height-16; radius: 18; color: root.nativeGlass ? (root.dark ? "#281b1d1d" : "#30ffffff") : (root.dark ? "#1b1d1d" : "#e8e8e8"); border.width: root.dark ? 0 : 1; border.color: "#14000000"
         ColumnLayout {
             anchors.fill: parent; anchors.margins: 10; spacing: 0
             Item { Layout.preferredHeight: 32; Layout.fillWidth: true
@@ -172,7 +174,7 @@ Window {
                     }
                 }
                 Rectangle { x: 12; y: 490; width: parent.width-24; height: 1; color: root.dark ? "#353637" : "#d9d9db" }
-                ActionButton { objectName: "deleteHistoryButton"; y: 502; anchors.right: parent.right; anchors.rightMargin: 12; text: "删除历史…"; onClicked: clearHistoryDialog.open() }
+                ActionButton { objectName: "deleteHistoryButton"; y: 500; anchors.right: parent.right; anchors.rightMargin: 12; text: "删除历史…"; onClicked: clearHistoryDialog.open() }
             }
             ColumnLayout {
                 visible: root.page===1; Layout.fillWidth: true; spacing: 24
@@ -226,9 +228,9 @@ Window {
                 Section { SettingRow { label: "AI 访问权限"; help: "只有明确授权的本机 AI 客户端可以访问内容。"; OptionMenu { model: ["关闭","只读","读取与新建文本"]; currentIndex: ["disabled","read","write"].indexOf(preferences.values.mcpAccess); onActivated: {if(currentIndex===0) preferences.setValue("mcpAccess","disabled");else {mcpDialog.requested=currentIndex;mcpDialog.open()} currentIndex=Qt.binding(()=>["disabled","read","write"].indexOf(preferences.values.mcpAccess))} } } }
                 Section { heading: "连接方式"
                     SettingRow { label: "本机 stdio"; help: "使用现有 MCP 程序，不开放网络端口。" }
-                    SettingRow { divider: true; implicitHeight: Math.max(43,pathText.implicitHeight+18)
-                        Text { id: pathText; text: mcpCommand; Layout.preferredWidth: 350; Layout.maximumWidth: 350; wrapMode: Text.WrapAnywhere; font.family: Qt.platform.os==="osx" ? "Menlo" : "Consolas"; font.pixelSize: 11; color: root.dark ? "#b2bddf" : root.muted }
-                        ActionButton { objectName: "copyMcpPath"; text: "复制"; implicitWidth: 44; implicitHeight: 27; onClicked: if(desktop) desktop.copyText(mcpCommand) }
+                    SettingRow { id: mcpPathRow; divider: true; implicitHeight: Math.max(48,pathText.implicitHeight+24)
+                        Text { id: pathText; text: mcpCommand; Layout.preferredWidth: mcpPathRow.width-copyPath.implicitWidth-8; wrapMode: Text.WrapAnywhere; font.family: Qt.platform.os==="osx" ? "Menlo" : "Consolas"; font.pixelSize: 11; color: root.dark ? "#b2bddf" : root.muted }
+                        ActionButton { id: copyPath; objectName: "copyMcpPath"; text: "复制"; onClicked: if(desktop) desktop.copyText(mcpCommand) }
                     }
                 }
                 Text { font.family: root.uiFont; text: "权限扩大前显示明确说明并确认，关闭后立即拒绝后续请求。"; wrapMode: Text.Wrap; Layout.fillWidth: true; color: root.muted; font.pixelSize: 11; lineHeight: 1.6 }
@@ -236,7 +238,6 @@ Window {
             Text { font.family: root.uiFont; text: preferences.error; visible: text.length>0; color: "#e46b6b"; Layout.fillWidth: true; wrapMode: Text.Wrap }
         }
     }
-    Rectangle { anchors.fill: parent; z: 100; radius: 26; color: "transparent"; border.width: 1; border.color: root.dark ? "#535557" : "#d6d8de" }
     MouseArea { objectName: "settingsTitleDrag"; x: 76; y: 0; width: root.width-76; height: 50; onPressed: root.startSystemMove() }
     MouseArea { x: 0; y: 40; width: 208; height: 8; onPressed: root.startSystemMove() }
     SettingsDialog { id: privacyPermission; objectName: "privacyPermission"; property string key: ""; property string message: ""; property bool value: true; title: "确认隐私设置"; modal: true; width: 390; anchors.centerIn: parent; standardButtons: Dialog.Ok | Dialog.Cancel

@@ -5,6 +5,7 @@
 #include "core/AppSettings.h"
 #include "platform/DesktopBridge.h"
 #include <QApplication>
+#include <QFontDatabase>
 #include <QQmlApplicationEngine>
 #include <QQmlContext>
 #include <QQuickWindow>
@@ -139,6 +140,7 @@ int main(int argc,char** argv) {
     maintenance.start(60000);
     startupMark("preferences");
     QQmlApplicationEngine engine;
+    engine.rootContext()->setContextProperty("systemUiFont",QFontDatabase::systemFont(QFontDatabase::GeneralFont));
     engine.rootContext()->setContextProperty("mcpCommand",QCoreApplication::applicationDirPath()+
 #ifdef Q_OS_WIN
         "/AIClipboardMCP.exe"
@@ -154,13 +156,14 @@ int main(int argc,char** argv) {
     engine.loadFromModule("AIClipboard","Main");startupMark("qml_loaded");
     if(engine.rootObjects().isEmpty()) return 1;
     auto* window=qobject_cast<QQuickWindow*>(engine.rootObjects().first()); if(!window) return 1;
+    window->setProperty("panelMotionEnabled",!smoke);
     QQuickWindow* glassBackdrop=nullptr;
     if(glassCheck) {
         QQmlComponent backdrop(&engine);
         backdrop.setData(R"(import QtQuick
 Window {
     flags: Qt.Tool | Qt.WindowStaysOnTopHint | Qt.FramelessWindowHint | Qt.WindowDoesNotAcceptFocus | Qt.WindowTransparentForInput
-    width: 2560; height: 280; color: "white"
+    width: 2560; height: 324; color: "white"
     Row { anchors.fill: parent
         Repeater { model: ["#ea6357","#ffd861","#54c8a2","#599cec","#9873cf","white","#1c263a","white"]
             Rectangle { required property string modelData; width: parent.width/8; height: parent.height; color: modelData }
@@ -175,14 +178,23 @@ Window {
     auto show=[window,&history,glassBackdrop] {
         history.refresh();
         QScreen* screen=QGuiApplication::screenAt(QCursor::pos()); if(!screen) screen=QGuiApplication::primaryScreen();
-        const QRect area=screen->availableGeometry();
-        window->setWidth(screen->geometry().width()); window->setHeight(qMin(280,area.height()-40));
-        window->setPosition(screen->geometry().x(),area.bottom()-window->height()-8);
+        const QRect area=screen->geometry();
+        window->setWidth(area.width()); window->setHeight(324);
+        window->setX(area.x());
         if(glassBackdrop) {glassBackdrop->setGeometry(window->geometry());glassBackdrop->show();}
-        window->show(); DesktopBridge::applyMaterial(window); window->raise(); window->requestActivate();
+        QMetaObject::invokeMethod(window,"presentPanel",Q_ARG(QVariant,area.y()+area.height()-window->height())); DesktopBridge::applyMaterial(window); window->raise(); window->requestActivate();
         QMetaObject::invokeMethod(window,"focusSearch");
     };
-    QObject::connect(&preferences,&AppSettings::changed,window,[window] { QTimer::singleShot(0,window,[window] { DesktopBridge::applyMaterial(window); }); });
+    auto* settingsWindow=window->findChild<QWindow*>("settingsWindow");
+    if(settingsWindow) QObject::connect(settingsWindow,&QWindow::visibleChanged,settingsWindow,[settingsWindow](bool visible) {
+        if(visible) DesktopBridge::applyMaterial(settingsWindow);
+    });
+    QObject::connect(&preferences,&AppSettings::changed,window,[window,settingsWindow] {
+        QTimer::singleShot(0,window,[window,settingsWindow] {
+            DesktopBridge::applyMaterial(window);
+            if(settingsWindow && settingsWindow->isVisible()) DesktopBridge::applyMaterial(settingsWindow);
+        });
+    });
     QObject::connect(&desktop,&DesktopBridge::activated,&app,show);
     QObject::connect(&desktop,&DesktopBridge::shortcutTriggered,window,[&] {desktop.togglePanel(window);});
     QObject::connect(&desktop,&DesktopBridge::pointerPressed,window,[window](const QPoint& position) {DesktopBridge::dismissOnOutsidePress(window,position);});
@@ -209,7 +221,7 @@ Window {
     QObject::connect(&history,&HistoryModel::itemCaptured,&desktop,[&] {if(!isolated && preferences.values().value("soundEnabled").toBool()) desktop.playCaptureSound();});
     applyCaptureContext();
     QObject::connect(&desktop,&DesktopBridge::sharingFinished,window,[window] {window->setProperty("sharingActive",false);});
-    QObject::connect(&history,&HistoryModel::hideRequested,window,&QWindow::hide);
+    QObject::connect(&history,&HistoryModel::hideRequested,window,[window] {DesktopBridge::hidePanel(window);});
 #ifdef Q_OS_MACOS
     QMenuBar nativeMenus;
     auto* editMenu=nativeMenus.addMenu("编辑");
@@ -255,7 +267,7 @@ Window {
         const auto* toolbar=window->findChild<QQuickItem*>("shelfToolbar");
         const auto* controls=window->findChild<QQuickItem*>("toolbarControls");
         const auto* list=window->findChild<QQuickItem*>("historyList");
-        const qreal scale=window->height()/438.0;
+        const qreal scale=window->property("designScale").toDouble();
         qInfo()<<"Geometry"<<window->size()<<scale<<(toolbar?toolbar->height():-1)<<(controls?controls->x():-1)<<(controls?controls->width():-1)<<(toolbar?toolbar->width():-1);
         qInfo()<<"Window alpha buffer"<<window->format().alphaBufferSize()<<window->color();
         const auto rendered=window->grabWindow();
@@ -263,10 +275,10 @@ Window {
         const auto blank=rendered.pixelColor(qRound(12*scaleFactor),qRound(20*scaleFactor));
         qInfo()<<"QML backdrop alpha"<<blank.alpha();
         const bool clearBackdrop=window->property("dark").toBool() ? blank.alpha()<40 : blank.alpha()==0;
-        bool ok=clearBackdrop && window->format().alphaBufferSize()>=8 && window->height()==280 && toolbar && controls && list
-            && qAbs(toolbar->height()-76*scale)<0.01
+        bool ok=clearBackdrop && window->format().alphaBufferSize()>=8 && window->height()==324 && toolbar && controls && list
+            && qAbs(toolbar->height()-60)<0.01
             && qAbs(controls->x()+controls->width()/2-toolbar->width()/2)<0.01
-            && qAbs(list->property("spacing").toDouble())<0.01 && window->findChild<QObject*>("shelfToolbar") && !window->findChild<QObject*>("actionFooter") && window->isVisible() && history.rowCount()==2 && window->findChild<QObject*>("historyList") && QMetaObject::invokeMethod(window,"focusSearch");
+            && qAbs(list->property("spacing").toDouble()-24)<0.01 && list->height()==240 && window->findChild<QObject*>("shelfToolbar") && !window->findChild<QObject*>("actionFooter") && window->isVisible() && history.rowCount()==2 && window->findChild<QObject*>("historyList") && QMetaObject::invokeMethod(window,"focusSearch");
         auto imageReady = [](auto&& self, QQuickItem* item) -> bool {
             if(item->objectName()=="clipImage" && item->property("status").toInt()==1) {
                 auto* metadata=item->parentItem()->parentItem()->findChild<QQuickItem*>("clipMetadata");

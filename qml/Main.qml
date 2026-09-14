@@ -7,8 +7,8 @@ import QtQuick.Dialogs
 ApplicationWindow {
     id: root
     title: "AIClipboard"
-    width: 1261; height: 280
-    readonly property real designScale: height / 438
+    width: 1261; height: 324
+    readonly property real designScale: 280 / 438
     visible: false
     flags: Qt.Tool | Qt.FramelessWindowHint | Qt.WindowStaysOnTopHint
     color: "transparent"
@@ -22,11 +22,39 @@ ApplicationWindow {
     readonly property color line: dark ? "#515154" : "#d2d2d5"
     readonly property color accent: "#3898ff"
     readonly property string selectedId: { const revision = history.total; return history.idAt(cards.currentIndex) }
-    property bool boardsOpenedForDrag: false
+    property bool nativeGlass: false
+    readonly property real cornerRadius: 20
+    property bool panelMotionEnabled: true
+    onPanelMotionEnabledChanged: if(!panelMotionEnabled && panelSlide.running) {
+        panelSlide.stop()
+        if(panelClosing) { hide(); panelClosing=false } else y=panelRestY
+    }
+    property bool panelMotionReady: false
+    property bool panelClosing: false
+    property int panelRestY: 0
+    function presentPanel(finalY) {
+        const continuing=visible && panelMotionReady
+        panelSlide.stop(); panelClosing=false; panelRestY=finalY; panelMotionReady=true
+        // Keep one row on screen so Qt receives expose events and advances the animation.
+        if(!continuing) y=finalY+height-1
+        show()
+        if(!panelMotionEnabled) { y=finalY; return }
+        panelSlide.from=y; panelSlide.to=finalY; panelSlide.duration=220; panelSlide.start()
+    }
+    function dismissPanel() {
+        if(!visible || panelClosing) return
+        if(!panelMotionEnabled || !panelMotionReady) { hide(); return }
+        panelSlide.stop(); panelClosing=true
+        panelSlide.from=y; panelSlide.to=panelRestY+height; panelSlide.duration=180; panelSlide.start()
+    }
+    NumberAnimation {
+        id: panelSlide; target: root; property: "y"; easing.type: Easing.OutCubic
+        onFinished: if(root.panelClosing) { root.hide(); root.panelClosing=false }
+    }
     property bool sharingActive: false
     function handleApplicationState(state) {
         if(state===Qt.ApplicationActive) sharingActive=false
-        else if(!sharingActive && history.draggedIds.length===0 && !(desktop && desktop.nativePreviewActive())) root.hide()
+        else if(!sharingActive && history.draggedIds.length===0 && !(desktop && desktop.nativePreviewActive())) root.dismissPanel()
     }
     function shareSelection() {
         sharingActive=true
@@ -67,9 +95,18 @@ ApplicationWindow {
         cards.currentIndex=selection.length ? index : -1; cards.forceActiveFocus()
     }
     property string editingBoard: ""
-    function showBoards() { favoritesMenu.open() }
     function focusSearch() { cards.forceActiveFocus() }
-    function openSearch() { searching = true; search.forceActiveFocus() }
+    TapHandler {
+        parent: root.contentItem
+        acceptedButtons: Qt.LeftButton | Qt.RightButton | Qt.MiddleButton
+        gesturePolicy: TapHandler.DragThreshold
+        onPressedChanged: if(pressed && search.activeFocus) {
+            const position=point.scenePosition
+            if(!search.contains(search.mapFromItem(null,position.x,position.y))) cards.forceActiveFocus()
+        }
+        onTapped: function(eventPoint) { boardTabs.finishOutside(eventPoint.scenePosition) }
+    }
+    function openSearch() { boardTabs.finishEditing(); searching = true; search.forceActiveFocus() }
     function renameItem(id) {
         for(let index=0;index<cards.count;index++) if(history.idAt(index)===id) {
             cards.positionViewAtIndex(index,ListView.Contain)
@@ -98,15 +135,15 @@ ApplicationWindow {
         if(previewOpened) { desktop.closePreview();return }
         updatePreview(id)
     }
-    onVisibleChanged: if(!visible) { pendingSearchPaste=false; if(desktop) desktop.closePreview() }
-    onClosing: function(close) { close.accepted = false; hide() }
-    Shortcut { sequence: "Escape"; onActivated: { root.pendingSearchPaste=false; if(previewOpened) desktop.closePreview(); else if(searching) { searching=false; search.text=""; cards.forceActiveFocus() } else root.hide() } }
+    onVisibleChanged: if(!visible) { boardTabs.finishEditing(); pendingSearchPaste=false; if(desktop) desktop.closePreview() }
+    onClosing: function(close) { close.accepted = false; dismissPanel() }
+    Shortcut { sequence: "Escape"; enabled: !boardTabs.editingId; onActivated: { root.pendingSearchPaste=false; if(previewOpened) desktop.closePreview(); else if(searching) { searching=false; search.text=""; cards.forceActiveFocus() } else root.dismissPanel() } }
     Shortcut { sequences: [StandardKey.Find]; onActivated: root.openSearch() }
     Shortcut { sequences: [StandardKey.Undo]; enabled: history.canUndo; onActivated: history.undoDelete() }
     Shortcut { sequence: "Ctrl+N"; onActivated: root.editText(false) }
     Shortcut { sequence: "Ctrl+Shift+V"; onActivated: history.paste(root.selectedId,true) }
     readonly property bool settingsVisible: settingsWindow.visible
-    function openSettings() { settingsWindow.show(); settingsWindow.raise(); settingsWindow.requestActivate(); root.hide() }
+    function openSettings() { settingsWindow.show(); settingsWindow.raise(); settingsWindow.requestActivate(); root.dismissPanel() }
     function cycleBoard(direction) {
         const ids=[""].concat(history.boards.map(b=>b.id))
         const index=ids.indexOf(history.boardId)
@@ -122,45 +159,42 @@ ApplicationWindow {
         ToolTip.visible: hovered; ToolTip.text: text; ToolTip.delay: 700
         Accessible.name: text
     }
-    component Tab: Button {
-        implicitHeight: 44*root.designScale; leftPadding: 8*root.designScale; rightPadding: 8*root.designScale
-        background: Rectangle { radius: 7; color: parent.down ? root.line : "transparent" }
-        contentItem: Text { text: parent.text + "  ⌄"; font.pixelSize: 24*root.designScale; font.weight: parent.checked ? Font.DemiBold : Font.Medium; color: parent.checked ? root.ink : root.muted; verticalAlignment: Text.AlignVCenter }
-    }
     Rectangle {
-        objectName: "panelFrame"; anchors.fill: parent; radius: 20*root.designScale; color: root.surface; border.color: root.dark ? "#16ffffff" : "#26000000"; border.width: 1
+        objectName: "panelFrame"; anchors.fill: parent; radius: root.cornerRadius; color: root.nativeGlass ? "transparent" : root.surface; border.color: root.dark ? "#16ffffff" : "#26000000"; border.width: root.nativeGlass ? 0 : 1
         Item {
             id: toolbar; objectName: "shelfToolbar"
-            height: 76*root.designScale; anchors.left: parent.left; anchors.right: parent.right
+            height: 60; anchors.left: parent.left; anchors.right: parent.right
             Row {
-                id: navigation; objectName: "toolbarControls"; anchors.centerIn: parent; anchors.alignWhenCentered: false; spacing: 32*root.designScale; height: 44*root.designScale
-                Tab { text: "最近"; checked: !history.pinnedOnly && !history.boardId; onClicked: { history.boardId=""; history.pinnedOnly=false; recentMenu.popup() } }
-                Tab {
-                    id: favoritesTab; objectName: "favoritesTab"; text: "收藏夹"; checked: history.pinnedOnly || !!history.boardId; onClicked: root.showBoards()
-                    DropArea { anchors.fill: parent; onEntered: root.showBoards() }
-                }
+                id: navigation; objectName: "toolbarControls"; anchors.centerIn: parent; anchors.alignWhenCentered: false; spacing: 8; height: 32
                 TextField {
-                    id: search; objectName: "searchField"; width: 222*root.designScale; height: parent.height
-                    placeholderText: "搜索..."; font.pixelSize: 23*root.designScale; color: root.ink; placeholderTextColor: root.muted
-                    leftPadding: 56*root.designScale; selectByMouse: true
-                    background: Rectangle { radius: height/2; color: root.dark ? "#263c424d" : "#120f253c"; border.width: search.activeFocus ? 1 : 0; border.color: root.accent }
-                    IconButton { text: "搜索"; padding: 0; icon.source: "icons/search.svg"; x: 17*root.designScale; anchors.verticalCenter: parent.verticalCenter; width: 24*root.designScale; height: width; icon.width: width; icon.height: height; background: null; onClicked: root.openSearch() }
-                    onActiveFocusChanged: if(activeFocus) root.searching=true
+                    id: search; objectName: "searchField"; width: root.searching ? 180 : 28; height: parent.height
+                    placeholderText: root.searching ? "搜索..." : ""; font.pixelSize: 13; color: root.ink; placeholderTextColor: root.muted
+                    leftPadding: root.searching ? 30 : 28; selectByMouse: true
+                    background: Rectangle { visible: root.searching; radius: height/2; color: root.dark ? "#263c424d" : "#120f253c"; border.width: search.activeFocus ? 1 : 0; border.color: root.accent }
+                    IconButton { text: "搜索"; padding: 0; icon.source: "icons/search.svg"; x: 6; anchors.verticalCenter: parent.verticalCenter; width: 17; height: width; icon.width: width; icon.height: height; background: null; onClicked: root.openSearch() }
+                    onActiveFocusChanged: if(activeFocus) { boardTabs.finishEditing(); root.searching=true }
                     onTextChanged: { root.pendingSearchPaste=false; searchDelay.restart() }
                     onAccepted: root.acceptSearch()
                     Keys.onDownPressed: cards.forceActiveFocus()
                     Accessible.name: "搜索历史记录"
                 }
-                IconButton { width: 40*root.designScale; height: parent.height; text: "更多"; icon.width: 28*root.designScale; icon.height: 28*root.designScale; icon.source: "icons/ellipsis.svg"; onClicked: moreMenu.popup() }
+                BoardTabs {
+                    id: boardTabs; objectName: "boardTabs"; dark: root.dark; unit: root.designScale
+                    height: parent.height
+                    width: Math.min(implicitWidth,root.width-search.width-navigation.spacing-112)
+                    onManageRequested: function(board) { root.menuBoard=board; boardMenu.popup() }
+                }
+
             }
+            IconButton { anchors.right: parent.right; anchors.rightMargin: 16; anchors.verticalCenter: parent.verticalCenter; width: 32; height: 32; text: "更多"; icon.width: 18; icon.height: 18; icon.source: "icons/ellipsis.svg"; onClicked: moreMenu.popup() }
             Timer { id: searchDelay; interval: 100; onTriggered: history.query=search.text }
             Rectangle { anchors.bottom: parent.bottom; x: 8*root.designScale; width: parent.width-16*root.designScale; height: 1; color: root.dark ? "#10ffffff" : "#1070839e" }
             Rectangle { visible: history.paused; width: 6; height: 6; radius: 3; color: "#ffbc4a"; x: 18; anchors.verticalCenter: parent.verticalCenter; Accessible.name: "已暂停记录" }
         }
         ListView {
             id: cards; objectName: "historyList"
-            anchors { top: toolbar.bottom; bottom: parent.bottom; left: parent.left; right: parent.right; leftMargin: 6*root.designScale; rightMargin: 6*root.designScale; topMargin: 5*root.designScale; bottomMargin: 7*root.designScale }
-            orientation: ListView.Horizontal; model: history; spacing: 0; clip: true
+            anchors { top: toolbar.bottom; bottom: parent.bottom; left: parent.left; right: parent.right; leftMargin: 12; rightMargin: 12; topMargin: 12; bottomMargin: 12 }
+            orientation: ListView.Horizontal; model: history; spacing: 24; clip: true
             boundsBehavior: Flickable.StopAtBounds; reuseItems: true; cacheBuffer: 440
             highlightMoveDuration: 0; keyNavigationEnabled: true
             onCurrentIndexChanged: if(root.previewOpened) Qt.callLater(()=>root.updatePreview())
@@ -199,8 +233,8 @@ ApplicationWindow {
                 imageRevision: imageVersion
                 dimensions: imageDimensions
                 required property int index
-                width: 328*root.designScale; height: cards.height
-                unit: root.designScale
+                width: 240; height: 240
+                unit: root.designScale; itemSpacing: cards.spacing
                 dark: root.dark; selected: root.selection.length ? root.selection.includes(clipId) : ListView.isCurrentItem
                 onChosen: function(modifiers) {
                     if(modifiers===Qt.NoModifier && root.selection.length>1 && root.selection.includes(clipId)) {
@@ -229,7 +263,7 @@ ApplicationWindow {
         Timer { id: toastTimer; interval: 4500; onTriggered: toast.visible=false }
     }
     DropArea {
-        anchors.fill: parent
+        anchors.fill: parent; anchors.topMargin: toolbar.height
         onDropped: function(drop) { if(history.draggedIds.length || drop.formats.includes("application/x-aitools-clipboard-origin")) { drop.accepted=false; return } if(drop.hasText || drop.hasUrls || drop.hasHtml) { history.importDrop(drop.text,drop.urls,drop.html); drop.acceptProposedAction() } }
     }
     Connections {
@@ -247,27 +281,12 @@ ApplicationWindow {
     }
     Connections {
         target: history
-        function onDraggingChanged() {
-            if(history.draggedIds.length) { root.boardsOpenedForDrag=true; root.showBoards() }
-            else if(root.boardsOpenedForDrag) { root.boardsOpenedForDrag=false; favoritesMenu.close() }
-        }
         function onModelReset() { root.selection=[]; cards.currentIndex=history.idAt(0) ? 0 : -1 }
         function onTotalChanged() { root.selection=[]; cards.currentIndex=history.idAt(0) ? 0 : -1 }
         function onFilterChanged() { root.pendingSearchPaste=false }
         function onLoadingChanged() { root.pasteSearchResult() }
         function onRecognized(text) { preview.imageSource=""; preview.loadText(text); preview.show(); preview.raise(); preview.requestActivate() }
         function onStatusChanged() { toast.visible=history.status.length>0; toastTimer.restart() }
-    }
-    Menu {
-        id: recentMenu; popupType: Popup.Native
-        MenuItem { text: "全部记录"; onTriggered: { history.boardId=""; history.pinnedOnly=false; history.kindFilter="" } }
-        MenuItem { text: "新建文本…"; onTriggered: root.editText(false) }
-    }
-    BoardPicker {
-        id: favoritesMenu; objectName: "boardPicker"; dark: root.dark
-        x: Math.min(root.width-width-8,Math.max(8,navigation.x+favoritesTab.x)); y: toolbar.height
-        onCreateRequested: { root.editingBoard=""; boardName.text=""; boardDialog.open() }
-        onManageRequested: { root.menuBoard=history.boardId; boardMenu.popup() }
     }
     Menu {
         popupType: Popup.Native
@@ -311,7 +330,7 @@ ApplicationWindow {
     Menu {
         popupType: Popup.Native
         id: boardMenu
-        MenuItem { text: "重命名…"; onTriggered: { root.editingBoard=root.menuBoard; for(const b of history.boards) if(b.id===root.menuBoard) { boardName.text=b.name; boardDialog.boardColor=b.color } boardDialog.open() } }
+        MenuItem { text: "重命名…"; onTriggered: Qt.callLater(()=>boardTabs.beginRename(root.menuBoard)) }
         Menu {
         popupType: Popup.Native
             title: "颜色"
@@ -321,6 +340,10 @@ ApplicationWindow {
                     required property int index
                     required property string modelData
                     text: ["金色","蓝色","绿色","紫色","粉色"][index]
+                    // Native menus load the source image without applying icon.color.
+                    icon.source: "data:image/svg+xml," + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16"><circle cx="8" cy="8" r="6" fill="'+modelData+'"/></svg>')
+                    icon.color: "transparent"
+                    icon.width: 14; icon.height: 14
                     onTriggered: { for(const b of history.boards) if(b.id===root.menuBoard) history.renameBoard(b.id,b.name,modelData) }
                 }
             }
@@ -355,7 +378,7 @@ ApplicationWindow {
                 MenuItem { required property var modelData; text: modelData.name; checkable: true; checked: history.kindFilter===modelData.id; onTriggered: history.kindFilter=modelData.id }
             }
         }
-        MenuItem { text: "收起    Esc"; onTriggered: root.hide() }
+        MenuItem { text: "收起    Esc"; onTriggered: root.dismissPanel() }
     }
     Dialog {
         id: boardDialog; property string boardColor: "#ffb638"; title: root.editingBoard ? "重命名收藏夹" : "新建收藏夹"; anchors.centerIn: parent; width: 320

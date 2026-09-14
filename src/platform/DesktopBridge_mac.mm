@@ -295,11 +295,14 @@ bool DesktopBridge::setStackEnabled(bool enabled) {
 #include <QGuiApplication>
 void DesktopBridge::applyMaterial(QWindow* window) {
     if(QGuiApplication::platformName() != "cocoa") return;
+    if(NSWorkspace.sharedWorkspace.accessibilityDisplayShouldReduceMotion) window->setProperty("panelMotionEnabled",false);
     NSView* content=(__bridge NSView*)reinterpret_cast<void*>(window->winId());
     NSWindow* nativeWindow=content.window;
     nativeWindow.hidesOnDeactivate=NO;
     nativeWindow.opaque=NO; nativeWindow.backgroundColor=NSColor.clearColor;
-    nativeWindow.hasShadow=YES;
+    nativeWindow.hasShadow=NO;
+    if(window->flags().testFlag(Qt::WindowStaysOnTopHint)) nativeWindow.level=CGWindowLevelForKey(kCGDockWindowLevelKey)+1;
+    const CGFloat radius=window->property("cornerRadius").isValid() ? window->property("cornerRadius").toDouble() : 20.0;
     NSVisualEffectView* material=nil;
     for(NSView* child in content.subviews) if([child isKindOfClass:ClipboardMaterialView.class]) {material=(NSVisualEffectView*)child;break;}
     if(!material) {
@@ -313,7 +316,6 @@ void DesktopBridge::applyMaterial(QWindow* window) {
     material.material=NSVisualEffectMaterialPopover;
     material.appearance=[NSAppearance appearanceNamed:window->property("dark").toBool() ? NSAppearanceNameDarkAqua : NSAppearanceNameAqua];
     // Mask the native material itself; do not flatten its backdrop with layer clipping.
-    const CGFloat radius=20.0*window->height()/438.0;
     const CGFloat side=2*ceil(radius)+1;
     if(!material.maskImage || material.maskImage.size.width!=side) {
         NSImage* mask=[NSImage imageWithSize:NSMakeSize(side,side) flipped:NO drawingHandler:^BOOL(NSRect rect) {
@@ -325,6 +327,7 @@ void DesktopBridge::applyMaterial(QWindow* window) {
     material.wantsLayer=YES;material.layer.cornerRadius=0;material.layer.masksToBounds=NO;
     // Keep the backdrop inside the content tree, underneath Qt's Metal drawable.
     material.layer.zPosition=-1;
+    window->setProperty("nativeGlass",true);
 
 }
 

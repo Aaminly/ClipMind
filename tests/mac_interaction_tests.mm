@@ -45,6 +45,20 @@ private slots:
         bridge.closePreview();
     }
 
+    void clipboardPanelStaysAboveDockWithoutRaisingSettings() {
+        if(QGuiApplication::platformName()!="cocoa") QSKIP("Requires Cocoa window levels");
+        QWindow panel; panel.setFlags(Qt::Tool|Qt::FramelessWindowHint|Qt::WindowStaysOnTopHint);panel.resize(800,332);
+        panel.show();DesktopBridge::applyMaterial(&panel);panel.raise();QCoreApplication::processEvents();
+        auto* native=(__bridge NSView*)reinterpret_cast<void*>(panel.winId());
+        QVERIFY(native.window.level>CGWindowLevelForKey(kCGDockWindowLevelKey));
+        panel.hide();panel.show();DesktopBridge::applyMaterial(&panel);panel.raise();
+        QVERIFY(native.window.level>CGWindowLevelForKey(kCGDockWindowLevelKey));
+        QWindow settings;settings.setFlags(Qt::Window|Qt::FramelessWindowHint);settings.resize(680,600);settings.create();
+        DesktopBridge::applyMaterial(&settings);
+        auto* ordinary=(__bridge NSView*)reinterpret_cast<void*>(settings.winId());
+        QVERIFY(ordinary.window.level<CGWindowLevelForKey(kCGDockWindowLevelKey));
+    }
+
     void nativeGlassIsBehindContentAndTracksTheme() {
         if(QGuiApplication::platformName()!="cocoa") QSKIP("Requires Cocoa compositing");
         QWindow window; QSurfaceFormat format;format.setAlphaBufferSize(8);window.setFormat(format);window.resize(800,280);window.setProperty("dark",true);window.create();
@@ -52,7 +66,7 @@ private slots:
         NSView* content=(__bridge NSView*)reinterpret_cast<void*>(window.winId());
         NSVisualEffectView* glass=nil;
         for(NSView* view in content.subviews) if([view isKindOfClass:NSVisualEffectView.class]) glass=(NSVisualEffectView*)view;
-        QVERIFY(glass!=nil);QVERIFY(content.window.contentView==content);QVERIFY(glass.superview==content);QVERIFY([glass hitTest:NSMakePoint(20,20)]==nil);QVERIFY(!content.window.opaque);
+        QVERIFY(glass!=nil);QVERIFY(!content.window.hasShadow);QVERIFY(window.property("nativeGlass").toBool());QVERIFY(content.window.contentView==content);QVERIFY(glass.superview==content);QVERIFY([glass hitTest:NSMakePoint(20,20)]==nil);QVERIFY(!content.window.opaque);
         QCOMPARE(glass.blendingMode,NSVisualEffectBlendingModeBehindWindow);
         QCOMPARE(glass.material,NSVisualEffectMaterialPopover);
         QCOMPARE(glass.frame.size.width,content.bounds.size.width);
