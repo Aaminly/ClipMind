@@ -510,11 +510,12 @@ private slots:
         auto* first=named("boardTab_"+a);
         auto* second=named("boardTab_"+b);
         QVERIFY(first); QVERIFY(second);
-        const QPoint from=first->mapToScene(QPointF(first->width()/2,first->height()/2)).toPoint(), to=second->mapToScene(QPointF(second->width()/2,second->height()/2)).toPoint();
+        // Cross the midpoint rather than rounding a fractional center back before it.
+        const QPoint from=first->mapToScene(QPointF(first->width()/2,first->height()/2)).toPoint(), to=second->mapToScene(QPointF(second->width()/2+2,second->height()/2)).toPoint();
         QTest::mousePress(window,Qt::LeftButton,Qt::NoModifier,from);
         QTest::mouseMove(window,to,30);
-        QVERIFY(first->property("dragShift").toDouble()>0);
-        QVERIFY(second->property("dragShift").toDouble()<0);
+        QTRY_VERIFY(first->property("dragShift").toDouble()>0);
+        QTRY_VERIFY(second->property("dragShift").toDouble()<0);
         QTest::mouseRelease(window,Qt::LeftButton,Qt::NoModifier,to);
         QTRY_COMPARE(history->boards().first().toMap().value("id").toString(),b);
         QCOMPARE(history->boardId(),QString());
@@ -541,6 +542,61 @@ private slots:
         QDropEvent drop(pos,Qt::CopyAction,&mime,Qt::LeftButton,Qt::NoModifier); QCoreApplication::sendEvent(window,&drop); QCoreApplication::processEvents();
         history->setBoardId(board); QCOMPARE(history->rowCount(),1); QCOMPARE(history->fullText(history->idAt(0)),QString("external board drop"));
     }
+    void clipboardHistoryIconMatchesReferenceSize() {
+        if(QGuiApplication::platformName()=="offscreen") QSKIP("Requires native rendering");
+        QVERIFY(settings->setValue("theme","dark"));
+        QTest::qWait(80);
+        auto* icon=named("clipboardHistoryIcon"); QVERIFY(icon);
+        const auto image=window->grabWindow(); const auto dpr=image.devicePixelRatio();
+        const auto origin=icon->mapToScene({})*dpr;
+        const auto crop=image.copy(QRect(qRound(origin.x()),qRound(origin.y()),qRound(icon->width()*dpr),qRound(icon->height()*dpr)));
+        QRect ink;
+        for(int y=0;y<crop.height();++y) for(int x=0;x<crop.width();++x)
+            if(crop.pixelColor(x,y).alpha()>128) ink=ink.united(QRect(x,y,1,1));
+        // The supplied 2x Paste reference has 28 x 26 visible icon pixels.
+        QVERIFY2(qAbs(ink.width()/dpr-14)<=0.5 && qAbs(ink.height()/dpr-13)<=0.5,
+                 qPrintable(QString("Visible icon: %1 x %2 logical pixels").arg(ink.width()/dpr).arg(ink.height()/dpr)));
+    }
+    void toolbarHoverProvidesFeedbackWithoutChangingSelection() {
+        const auto board=history->createBoard("Project Data","#28cd41");
+        QTRY_VERIFY(named("boardTab_"+board));
+        for(const auto& theme:{QString("dark"),QString("light")}) {
+            QVERIFY(settings->setValue("theme",theme));
+            for(const auto& name:{QString("clipboardTab"),"boardTab_"+board,QString("addBoardButton"),QString("moreButton"),QString("searchField")}) {
+                history->setBoardId(name=="clipboardTab" ? board : QString());
+                auto* item=named(name); QVERIFY(item);
+                auto* background=item->property("background").value<QQuickItem*>(); QVERIFY(background);
+                const auto selected=history->boardId();
+                QTest::mouseMove(window,QPoint(15,55)); QTest::qWait(120);
+                const auto geometry=QRectF(item->mapToScene({}),item->size());
+                const auto normal=background->property("color").value<QColor>();
+                const auto before=window->grabWindow();
+                const auto capture=[&](const QString& state) {
+                    const auto path=qEnvironmentVariable("CLIPBOARD_TOOLBAR_HOVER_CAPTURE");
+                    if(path.isEmpty()) return;
+                    const auto image=window->grabWindow();
+                    const auto dpr=image.devicePixelRatio();
+                    QVERIFY(image.copy(0,0,image.width(),qRound(60*dpr)).save(path+"-"+theme+"-"+(name.startsWith("boardTab_")?"board":name)+"-"+state+".png"));
+                };
+                capture("normal");
+                QTest::mouseMove(window,geometry.center().toPoint());
+                QTest::qWait(120);
+                const auto hover=background->property("color").value<QColor>();
+                QVERIFY2(background->isVisible() && hover!=normal,qPrintable(theme+" "+name+" has no hover feedback"));
+                if(QGuiApplication::platformName()!="offscreen") {
+                    const auto after=window->grabWindow();
+                    const auto dpr=after.devicePixelRatio();
+                    const QRect pixels(qRound(geometry.x()*dpr),qRound(geometry.y()*dpr),qRound(geometry.width()*dpr),qRound(geometry.height()*dpr));
+                    QVERIFY2(before.copy(pixels)!=after.copy(pixels),qPrintable(theme+" "+name+" hover does not change rendered pixels"));
+                }
+                QCOMPARE(history->boardId(),selected);
+                QCOMPARE(QRectF(item->mapToScene({}),item->size()),geometry);
+                capture("hover");
+                QTest::mouseMove(window,QPoint(15,55)); QTest::qWait(120);
+                QCOMPARE(background->property("color").value<QColor>(),normal);
+            }
+        }
+    }
     void boardTabsSwitchContentAndKeepSelectionOnReopen() {
         auto* clipboard=named("clipboardTab"); QVERIFY(clipboard);
         QVERIFY(clipboard->property("checked").toBool());
@@ -564,6 +620,24 @@ private slots:
                 QVERIFY(settings->setValue("theme",theme)); QTest::qWait(50);
                 QVERIFY(window->grabWindow().save(target+"-"+theme+".png"));
             }
+        }
+    }
+    void newBoardNameFitsWhileSelected() {
+        auto* add=named("addBoardButton"); QVERIFY(add);
+        QTest::mouseClick(window,Qt::LeftButton,Qt::NoModifier,add->mapToScene(QPointF(add->width()/2,add->height()/2)).toPoint());
+        const auto id=history->boards().first().toMap().value("id").toString();
+        auto* name=named("boardName_"+id); QVERIFY(name);
+        QTRY_VERIFY(name->hasActiveFocus());
+        for(const auto& theme:{QString("dark"),QString("light")}) {
+            QVERIFY(settings->setValue("theme",theme)); QTest::qWait(80);
+            QCOMPARE(name->property("selectedText").toString(),QString("未命名"));
+            QQmlExpression first(engine->rootContext(),name,"positionToRectangle(0)");
+            QQmlExpression last(engine->rootContext(),name,"positionToRectangle(text.length)");
+            const auto start=first.evaluate().toRectF(),end=last.evaluate().toRectF();
+            if(auto path=qEnvironmentVariable("CLIPBOARD_BOARD_EDIT_CAPTURE");!path.isEmpty()) QVERIFY(window->grabWindow().save(path+"-"+theme+".png"));
+            QVERIFY2(start.left()>=0,"The selected name is scrolled under the left clip edge");
+            QVERIFY2(end.right()<=name->width(),"The full name and its caret must fit inside the editor");
+            QVERIFY(start.top()>=0 && start.bottom()<=name->height());
         }
     }
     void boardEditingEndsLikePaste_data() {

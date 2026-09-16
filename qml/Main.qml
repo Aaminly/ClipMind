@@ -21,6 +21,7 @@ ApplicationWindow {
     readonly property color muted: dark ? "#ababaf" : "#414750"
     readonly property color line: dark ? "#515154" : "#d2d2d5"
     readonly property color accent: "#3898ff"
+    readonly property color toolbarHover: dark ? "#0cffffff" : "#0c000000"
     readonly property string selectedId: { const revision = history.total; return history.idAt(cards.currentIndex) }
     property bool nativeGlass: false
     readonly property real cornerRadius: 20
@@ -215,14 +216,15 @@ ApplicationWindow {
             id: toolbar; objectName: "shelfToolbar"
             height: 60; anchors.left: parent.left; anchors.right: parent.right
             Row {
-                id: navigation; objectName: "toolbarControls"; anchors.centerIn: parent; anchors.alignWhenCentered: false; spacing: 8; height: 32
+                id: navigation; objectName: "toolbarControls"; anchors.centerIn: parent; anchors.alignWhenCentered: false; spacing: 18; height: 32
                 TextField {
                     id: search; objectName: "searchField"; width: root.searching ? 180 : 28; height: parent.height
                     placeholderText: root.searching ? "搜索..." : ""; font.family: systemUiFont.family; font.pixelSize: 13; color: root.ink; placeholderTextColor: root.muted
                     leftPadding: root.searching ? 30 : 28; selectByMouse: true
                     verticalAlignment: TextInput.AlignVCenter; topPadding: 0; bottomPadding: 0
-                    background: Rectangle { visible: root.searching; radius: height/2; color: root.dark ? "#263c424d" : "#14313b48"; border.width: search.activeFocus ? 1 : 0; border.color: root.accent }
-                    IconButton { text: "搜索"; padding: 0; icon.source: "icons/search.svg"; x: 6; anchors.verticalCenter: parent.verticalCenter; width: 17; height: width; icon.width: width; icon.height: height; background: null; onClicked: root.openSearch() }
+                    HoverHandler { id: searchHover }
+                    background: Rectangle { anchors.centerIn: parent; width: parent.width; height: 28; radius: height/2; color: root.searching ? (root.dark ? "#263c424d" : "#14313b48") : searchHover.hovered ? root.toolbarHover : "transparent"; border.width: search.activeFocus ? 1 : 0; border.color: root.accent }
+                    IconButton { text: "搜索"; padding: 0; icon.source: "icons/search.svg"; icon.color: root.dark ? "#dfdfe0" : "#383a3d"; x: 4; anchors.verticalCenter: parent.verticalCenter; width: 20; height: width; icon.width: width; icon.height: height; background: null; onClicked: root.openSearch() }
                     onActiveFocusChanged: if(activeFocus) boardTabs.finishEditing()
                     onTextChanged: { root.pendingSearchPaste=false; searchDelay.restart() }
                     onAccepted: root.acceptSearch()
@@ -239,11 +241,12 @@ ApplicationWindow {
             }
             ToolButton {
                 objectName: "moreButton"
+                hoverEnabled: true
                 anchors.right: parent.right; anchors.rightMargin: 16; anchors.verticalCenter: parent.verticalCenter
                 width: 32; height: 32; text: "更多"; Accessible.name: text
                 display: AbstractButton.IconOnly
                 icon.width: 21; icon.height: 21; icon.source: "icons/gear.svg"; icon.color: root.muted
-                background: Rectangle { color: "transparent"; radius: 6; border.width: parent.visualFocus ? 1 : 0; border.color: root.accent }
+                background: Rectangle { anchors.centerIn: parent; width: 28; height: 28; radius: height/2; color: parent.down ? (root.dark ? "#18ffffff" : "#18000000") : parent.hovered ? root.toolbarHover : "transparent"; border.width: parent.visualFocus ? 1 : 0; border.color: root.accent }
                 onClicked: moreMenu.popup()
             }
             Timer { id: searchDelay; interval: 100; onTriggered: history.query=search.text }
