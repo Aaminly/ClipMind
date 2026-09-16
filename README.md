@@ -16,14 +16,17 @@ macOS 开发包：`dist/ClipMind.app`。默认 Control+Option+V 呼出底部卡�
 
 ## 构建
 
-macOS 安装 Xcode 命令行工具，再执行：
+macOS 发布目标为 **macOS 15.0+ / Apple Silicon（arm64）**。安装 Xcode 命令行工具，再在 `clipboard/` 执行：
 
 ```sh
-brew install qtbase qtdeclarative qtsvg qtimageformats cmake ninja
+brew install cmake ninja uv
+uvx --from aqtinstall aqt install-qt mac desktop 6.11.2 clang_64 -O .cache/Qt --archives qtbase qtdeclarative qtsvg qttools qttranslations -m qtimageformats qtshadertools
 ./scripts/build-macos.sh
 ```
 
-脚本构建、测试、部署 Qt 运行库、检查运行时依赖并进行 ad-hoc 签名。正式证书、公证、自动更新尚未接入。
+脚本使用官方 Qt 6.11.2 SDK（可通过 `QT_ROOT` 指定），在独立的 `build-macos-arm64/` 中构建。不要使用本机 Homebrew 的 Qt 作为发布依赖：其中的二进制可能要求构建机的系统版本，仅降低应用的 deployment target 无法修复。
+
+脚本构建、测试、部署 Qt 运行库，检查包内所有 Mach-O 的 arm64 架构、最低系统版本及外部依赖，并进行 ad-hoc 签名，输出 `dist/ClipMind-0.1-macOS15-arm64.dmg`。可单独运行 `python3 tests/macos_bundle_check.py dist/ClipMind.app` 复查。发布前仍需在 macOS 15.6.1 和 26 实机验证启动、剪贴板、快捷键、设置及深浅主题。正式证书、公证、自动更新尚未接入。
 
 Windows 安装 Visual Studio C++ 桌面工具、CMake、Ninja、匹配架构的 Qt 6.8+ MSVC 套件，包含 Quick Controls、SVG、Image Formats。开发者 PowerShell 设置 Qt 的 `CMAKE_PREFIX_PATH` 并将 Qt bin 加入 PATH：
 

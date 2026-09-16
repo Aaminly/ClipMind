@@ -6,6 +6,9 @@
 #include "core/AiClient.h"
 #include "core/LocalWiki.h"
 #include "platform/DesktopBridge.h"
+#ifdef Q_OS_MACOS
+#include "platform/MacSettings.h"
+#endif
 #include <QApplication>
 #include <QTranslator>
 #include <QFontDatabase>
@@ -167,6 +170,9 @@ int main(int argc,char** argv) {
     });
     maintenance.start(60000);
     startupMark("preferences");
+#ifdef Q_OS_MACOS
+    MacSettings nativeSettings(&preferences,&history,&aiClient,&desktop,QCoreApplication::applicationDirPath()+"/AIClipboardMCP");
+#endif
     QQmlApplicationEngine engine;
     engine.rootContext()->setContextProperty("systemUiFont",QFontDatabase::systemFont(QFontDatabase::GeneralFont));
     engine.rootContext()->setContextProperty("mcpCommand",QCoreApplication::applicationDirPath()+
@@ -176,6 +182,9 @@ int main(int argc,char** argv) {
         "/AIClipboardMCP"
 #endif
     );
+#ifdef Q_OS_MACOS
+    engine.rootContext()->setContextProperty("nativeSettings",isolated ? static_cast<QObject*>(nullptr) : &nativeSettings);
+#endif
     engine.rootContext()->setContextProperty("aiClient",&aiClient);
     engine.rootContext()->setContextProperty("localWiki",&localWiki);
     engine.rootContext()->setContextProperty("history",&history);
@@ -249,6 +258,9 @@ Window {
     QObject::connect(&app,&QGuiApplication::applicationStateChanged,&desktop,applyCaptureContext);
     if(auto* settings=window->findChild<QWindow*>("settingsWindow")) QObject::connect(settings,&QWindow::visibleChanged,&desktop,applyCaptureContext);
     QObject::connect(&history,&HistoryModel::itemCaptured,&desktop,[&] {if(!isolated && preferences.values().value("soundEnabled").toBool()) desktop.playCaptureSound();});
+#ifdef Q_OS_MACOS
+    QObject::connect(&nativeSettings,&MacSettings::visibleChanged,&desktop,applyCaptureContext);
+#endif
     applyCaptureContext();
     QObject::connect(&desktop,&DesktopBridge::sharingFinished,window,[window] {window->setProperty("sharingActive",false);});
     QObject::connect(&history,&HistoryModel::hideRequested,window,[window] {DesktopBridge::hidePanel(window);});

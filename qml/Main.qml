@@ -168,7 +168,9 @@ ApplicationWindow {
             onActivated: root.quickPasteRequested(index%9,index>=9)
         }
     }
-    readonly property bool settingsVisible: settingsWindow.visible || aiWindow.visible || wikiWindow.visible
+    readonly property bool useNativeSettings: typeof nativeSettings!=="undefined" && nativeSettings!==null
+    readonly property var settingsWindow: useNativeSettings ? nativeSettings : settingsLoader.item
+    readonly property bool settingsVisible: (settingsWindow && settingsWindow.visible) || aiWindow.visible || wikiWindow.visible
     function openWiki(ids) {
         if(wikiWindow.dirty || localWiki.busy) {wikiWindow.reveal();return}
         if(ids.length) {const sources=history.aiSources(ids);if(!sources.length || !localWiki.collect(sources)) return}
@@ -182,7 +184,8 @@ ApplicationWindow {
     property bool returnToAi: false
     function openSettings() {
         if(aiWindow.visible) {returnToAi=true;aiWindow.hide()}
-        settingsWindow.show();settingsWindow.raise();settingsWindow.requestActivate();root.dismissPanel()
+        root.dismissPanel();settingsWindow.show()
+        if(!useNativeSettings) {settingsWindow.raise();settingsWindow.requestActivate()}
     }
     Connections {
         target: settingsWindow
@@ -426,7 +429,7 @@ ApplicationWindow {
     FileDialog { id: importDialog; title: "导入 ClipMind 归档"; nameFilters: ["ClipMind (*.aiclip)"]; onAccepted: history.importFile(selectedFile) }
     FileDialog { id: exportDialog; title: "导出 ClipMind 归档"; fileMode: FileDialog.SaveFile; defaultSuffix: "aiclip"; nameFilters: ["ClipMind (*.aiclip)"]; onAccepted: history.exportFile(selectedFile) }
     WikiWindow { id: wikiWindow; dark: root.dark }
-    SettingsWindow { id: settingsWindow; dark: root.dark }
+    Loader { id: settingsLoader; active: !root.useNativeSettings; sourceComponent: Component { SettingsWindow { dark: root.dark } } }
     AiWindow { id: aiWindow; dark: root.dark; onConfigureRequested: {settingsWindow.page=3;root.openSettings()} }
     TextWindow { id: editor; dark: root.dark }
     TextWindow { id: preview; dark: root.dark; readOnly: true }
