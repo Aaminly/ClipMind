@@ -5,6 +5,14 @@
 #include <QScreen>
 #include <QKeyEvent>
 
+void DesktopBridge::configureRendering() {
+#ifdef Q_OS_MACOS
+    // Qt's transactional Metal layer can hold drawables across rapid panel moves/hides.
+    // Use CAMetalLayer's normal presentation while retaining Metal and display sync.
+    qputenv("QT_MTL_NO_TRANSACTION","1");
+#endif
+}
+
 void DesktopBridge::trackKeyboardModifiers(QWindow* window) {
     if(window) window->installEventFilter(this);
 }
@@ -72,7 +80,12 @@ void DesktopBridge::hidePanel(QWindow* window) {
 }
 
 void DesktopBridge::togglePanel(QWindow* window) {
-    if(window && window->isVisible() && !window->property("panelClosing").toBool()) hidePanel(window); else requestShow();
+    if(!window || !window->isVisible()) {requestShow();return;}
+    if(!window->property("panelClosing").toBool()) {hidePanel(window);return;}
+    // Reverse the existing panel without reloading history or rebuilding its native material.
+    QMetaObject::invokeMethod(window,"presentPanel",Q_ARG(QVariant,window->property("panelRestY")));
+    window->raise();
+    if(!window->isActive()) window->requestActivate();
 }
 
 void DesktopBridge::dismissOnOutsidePress(QWindow* window,const QPoint& position) {

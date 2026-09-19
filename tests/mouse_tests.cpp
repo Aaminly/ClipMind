@@ -10,6 +10,7 @@
 #include <QQuickItem>
 #include <QQuickStyle>
 #include <QStyleHints>
+#include <QScreen>
 #include <QWheelEvent>
 #include <QMimeData>
 #include <QQuickImageProvider>
@@ -400,6 +401,52 @@ private slots:
         QVERIFY(QMetaObject::invokeMethod(window,"presentPanel",Q_ARG(QVariant,100)));
         QTRY_COMPARE(window->y(),100); QTest::qWait(220); QVERIFY(window->isVisible());
         QVERIFY(QMetaObject::invokeMethod(window,"dismissPanel")); QTRY_VERIFY(!window->isVisible());
+    }
+    void rapidPanelTogglesAtScreenBottomRemainResponsive_data() {
+        QTest::addColumn<int>("screenIndex");
+        for(int i=0;i<QGuiApplication::screens().size();i++)
+            QTest::newRow(qPrintable(QString("screen-%1").arg(i)))<<i;
+    }
+    void rapidPanelTogglesAtScreenBottomRemainResponsive() {
+        QFETCH(int,screenIndex);
+        window->setScreen(QGuiApplication::screens().at(screenIndex));
+        const auto area=window->screen()->geometry();
+        const int restY=area.y()+area.height()-window->height();
+        window->setWidth(area.width());window->setX(area.x());window->hide();
+        connect(desktop.get(),&DesktopBridge::activated,window,[this,restY] {
+            QMetaObject::invokeMethod(window,"presentPanel",Q_ARG(QVariant,restY));
+            DesktopBridge::applyMaterial(window);window->raise();window->requestActivate();
+        });
+        connect(qGuiApp,&QGuiApplication::applicationStateChanged,window,[this](Qt::ApplicationState state) {
+            QMetaObject::invokeMethod(window,"handleApplicationState",Q_ARG(QVariant,int(state)));
+            if(state==Qt::ApplicationActive && !window->isVisible()) desktop->requestShow();
+        });
+        QSignalSpy shows(desktop.get(),&DesktopBridge::activated);
+        QElapsedTimer heartbeatClock;heartbeatClock.start();
+        qint64 longestPause=0;
+        QTimer heartbeat;
+        connect(&heartbeat,&QTimer::timeout,window,[&] {longestPause=qMax(longestPause,heartbeatClock.restart());});
+        heartbeat.start(10);
+        for(int interval:{0,1,10,40,80}) {
+            shows.clear();
+            QEventLoop events;
+            QTimer keys;
+            int press=0;
+            connect(&keys,&QTimer::timeout,&events,[&] {
+                desktop->togglePanel(window);
+                if(++press==20) {keys.stop();QTimer::singleShot(1000,&events,&QEventLoop::quit);}
+            });
+            keys.start(interval);events.exec();
+            QCOMPARE(shows.count(),1); // Reversals must not repeat full presentation and activation.
+            QVERIFY2(!window->isVisible(),qPrintable(QString("interval=%1 y=%2 closing=%3").arg(interval).arg(window->y()).arg(window->property("panelClosing").toBool())));
+            desktop->togglePanel(window);
+            QTRY_COMPARE_WITH_TIMEOUT(window->y(),restY,2000);
+            QVERIFY(window->isVisible());
+            desktop->togglePanel(window);
+            QTRY_VERIFY_WITH_TIMEOUT(!window->isVisible(),2000);
+        }
+        qInfo()<<"Longest main-thread pause:"<<longestPause<<"ms";
+        QVERIFY2(longestPause<250,qPrintable(QString("Main thread stalled for %1 ms").arg(longestPause)));
     }
     void cardDividersSplitTheGapAndContentInsetsMatch() {
         auto* first=tile(0);auto* second=tile(1);QVERIFY(first);QVERIFY(second);
@@ -1032,6 +1079,7 @@ private slots:
     }
 };
 int main(int argc,char** argv) {
+ DesktopBridge::configureRendering();
 #ifdef Q_OS_MACOS
 QQuickStyle::setStyle("macOS");
 #else

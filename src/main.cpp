@@ -81,6 +81,7 @@ public:
 private: QString path; HistoryModel* model;
 };
 int main(int argc,char** argv) {
+    DesktopBridge::configureRendering();
     startupClock.start();startupProfile=!qEnvironmentVariableIsEmpty("AICLIPBOARD_PROFILE_DATA");
     #ifdef Q_OS_UNIX
     umask(0077);

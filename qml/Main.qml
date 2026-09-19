@@ -36,8 +36,8 @@ ApplicationWindow {
     function presentPanel(finalY) {
         const continuing=visible && panelMotionReady
         panelSlide.stop(); panelClosing=false; panelRestY=finalY; panelMotionReady=true
-        // Keep one row on screen so Qt receives expose events and advances the animation.
-        if(!continuing) y=finalY+height-1
+        // Keep one row on screen until hide(): fully off-screen Metal frames can stall input.
+        y=continuing ? Math.min(y,finalY+height-1) : finalY+height-1
         show()
         if(!panelMotionEnabled) { y=finalY; return }
         panelSlide.from=y; panelSlide.to=finalY; panelSlide.duration=220; panelSlide.start()
@@ -46,7 +46,7 @@ ApplicationWindow {
         if(!visible || panelClosing) return
         if(!panelMotionEnabled || !panelMotionReady) { hide(); return }
         panelSlide.stop(); panelClosing=true
-        panelSlide.from=y; panelSlide.to=panelRestY+height; panelSlide.duration=180; panelSlide.start()
+        panelSlide.from=y; panelSlide.to=panelRestY+height-1; panelSlide.duration=180; panelSlide.start()
     }
     NumberAnimation {
         id: panelSlide; target: root; property: "y"; easing.type: Easing.OutCubic
