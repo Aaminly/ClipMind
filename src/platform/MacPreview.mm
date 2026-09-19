@@ -89,10 +89,12 @@ static NSString* ns(const QString& value) { return value.toNSString(); }
 - (void)boardAction:(NSMenuItem*)sender {
     if(self.bridge) emit self.bridge->previewAction(QString::fromNSString(self.clipId),QString::fromNSString(sender.representedObject));
 }
+- (void)popoverWillClose:(NSNotification*)notification {
+    if(self.bridge) emit self.bridge->previewClosed();
+}
 - (void)popoverDidClose:(NSNotification*)notification {
     if(self.keyMonitor) {[NSEvent removeMonitor:self.keyMonitor];self.keyMonitor=nil;}
     [self.quickLook close];self.quickLook=nil;self.scroll.documentView=nil;self.shareItems=nil;
-    if(self.bridge) emit self.bridge->previewClosed();
 }
 @end
 

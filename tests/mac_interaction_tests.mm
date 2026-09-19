@@ -1,6 +1,7 @@
 #include <QtTest>
 #include <QWindow>
 #include <QGuiApplication>
+#import <QuartzCore/QuartzCore.h>
 #include "platform/DesktopBridge.h"
 #include "platform/MacClipboard.h"
 class MacInteractionTests: public QObject {
@@ -33,7 +34,21 @@ private slots:
         const NSRect frame=popup.frame;
         const QPoint center(qRound(NSMidX(frame)),qRound(NSMaxY(NSScreen.screens.firstObject.frame)-NSMidY(frame)));
         QVERIFY(bridge.previewContains(center));QVERIFY(!bridge.previewContains(QPoint(-10000,-10000)));
-        bridge.closePreview();QTRY_VERIFY(!bridge.previewVisible());QTRY_COMPARE(closed.count(),1);
+        auto click=[](NSWindow* target,NSPoint point,NSEventType type) {
+            auto up=type==NSEventTypeLeftMouseDown?NSEventTypeLeftMouseUp:type==NSEventTypeRightMouseDown?NSEventTypeRightMouseUp:NSEventTypeOtherMouseUp;
+            [NSApp postEvent:[NSEvent mouseEventWithType:up location:point modifierFlags:0 timestamp:0 windowNumber:target.windowNumber context:nil eventNumber:2 clickCount:1 pressure:0] atStart:YES];
+            auto* event=[NSEvent mouseEventWithType:type location:point modifierFlags:0 timestamp:0 windowNumber:target.windowNumber context:nil eventNumber:1 clickCount:1 pressure:1];
+            [NSApp sendEvent:event];
+        };
+        click(popup,NSMakePoint(300,200),NSEventTypeLeftMouseDown);
+        QVERIFY(bridge.previewVisible());
+        for(auto type:{NSEventTypeLeftMouseDown,NSEventTypeRightMouseDown,NSEventTypeOtherMouseDown}) {
+            click(native.window,NSMakePoint(10,10),type);
+            QTRY_VERIFY(!bridge.previewVisible());
+            QVERIFY(bridge.showPreview(clip,&window,QRectF(30,45,200,220),true));
+        }
+        bridge.pointerPressed(QPoint(-10000,-10000));
+        QTRY_VERIFY(!bridge.previewVisible());QCOMPARE(closed.count(),4);
         QVERIFY(bridge.showPreview(clip,&window,QRectF(300,45,200,220),false));
         text=textView(textView,native.window.childWindows.firstObject.contentView);QVERIFY(text);
         QCOMPARE(QString::fromNSString(text.string),clip.text);
@@ -64,6 +79,30 @@ private slots:
         QWindow window; QSurfaceFormat format;format.setAlphaBufferSize(8);window.setFormat(format);window.resize(800,280);window.setProperty("dark",true);window.create();
         DesktopBridge::applyMaterial(&window);
         NSView* content=(__bridge NSView*)reinterpret_cast<void*>(window.winId());
+        if(@available(macOS 26.0,*)) {
+            NSGlassEffectView* glass=nil;
+            for(NSView* view in content.subviews) if([view isKindOfClass:NSGlassEffectView.class]) glass=(NSGlassEffectView*)view;
+            QVERIFY(glass!=nil);
+            QVERIFY(!content.window.hasShadow);QVERIFY(!content.window.opaque);
+            QVERIFY(content.window.contentView==content);QVERIFY(glass.superview==content);
+            QVERIFY([glass hitTest:NSMakePoint(20,20)]==nil);
+            QCOMPARE(glass.style,NSGlassEffectViewStyleRegular);
+            QVERIFY([glass.layer.mask isKindOfClass:CAShapeLayer.class]);
+            auto* mask=(CAShapeLayer*)glass.layer.mask;
+            QVERIFY(NSEqualRects([glass convertRect:CGPathGetBoundingBox(mask.path) toView:content],content.bounds));
+            QVERIFY(glass.frame.origin.x<0 && glass.frame.origin.y<0);
+            QCOMPARE(glass.cornerRadius,0.0);QVERIFY(glass.tintColor==nil);
+            QCOMPARE(glass.layer.zPosition,-1.0);QVERIFY(!glass.layer.masksToBounds);
+            QVERIFY([glass.appearance.name isEqualToString:NSAppearanceNameDarkAqua]);
+            window.setProperty("dark",false);window.resize(1000,324);QCoreApplication::processEvents();
+            DesktopBridge::applyMaterial(&window);
+            QVERIFY([glass.appearance.name isEqualToString:NSAppearanceNameAqua]);
+            QVERIFY(NSEqualRects([glass convertRect:CGPathGetBoundingBox(mask.path) toView:content],content.bounds));
+            int materialCount=0;
+            for(NSView* view in content.subviews) if([view isKindOfClass:NSGlassEffectView.class] || [view isKindOfClass:NSVisualEffectView.class]) ++materialCount;
+            QCOMPARE(materialCount,1);QVERIFY(window.property("nativeGlass").toBool());
+            return;
+        }
         NSVisualEffectView* glass=nil;
         for(NSView* view in content.subviews) if([view isKindOfClass:NSVisualEffectView.class]) glass=(NSVisualEffectView*)view;
         QVERIFY(glass!=nil);QVERIFY(!content.window.hasShadow);QVERIFY(window.property("nativeGlass").toBool());QVERIFY(content.window.contentView==content);QVERIFY(glass.superview==content);QVERIFY([glass hitTest:NSMakePoint(20,20)]==nil);QVERIFY(!content.window.opaque);

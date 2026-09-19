@@ -81,6 +81,47 @@ private slots:
         QTRY_VERIFY(tile(2)); QTest::qWait(30);
     }
     void cleanup() {engine.reset();wiki.reset();ai.reset();settings.reset();history.reset();desktop.reset();}
+    void clickingOutsideClosesSpacePreview() {
+        if(QGuiApplication::platformName()!="cocoa") QSKIP("Requires native macOS preview");
+        auto previousHistory=std::move(history);
+        history=std::make_unique<HistoryModel>(":memory:",desktop.get());
+        for(int i=0;i<3;i++) QVERIFY(history->createText(QString("Preview record %1").arg(i)));
+        engine->rootContext()->setContextProperty("history",history.get());
+        QTRY_VERIFY(tile(2));
+        for(const auto& theme:{QString("dark"),QString("light")}) {
+            QVERIFY(settings->setValue("theme",theme));
+            QTest::mouseClick(window,Qt::LeftButton,Qt::NoModifier,body(0));
+            QTest::keyClick(window,Qt::Key_Space);
+            QTRY_VERIFY(desktop->previewVisible());
+            QVERIFY(window->property("previewOpened").toBool());
+            QTest::keyClick(window,Qt::Key_Right);
+            QTRY_COMPARE(list->property("currentIndex").toInt(),1);
+            QCoreApplication::processEvents();
+            QVERIFY(desktop->previewVisible());
+            // Exercise the native pointer signal followed by Qt delivery of the same click.
+            for(const auto point:{body(2),body(2),QPoint(400,30),QPoint(4,320)}) {
+                desktop->pointerPressed(window->mapToGlobal(point));
+                QTest::mouseClick(window,Qt::LeftButton,Qt::NoModifier,point);
+                QTRY_VERIFY(!desktop->previewVisible());
+                QVERIFY(!window->property("previewOpened").toBool());
+                QVERIFY(window->isVisible());
+                list->forceActiveFocus();
+                QTest::keyClick(window,Qt::Key_Space);
+                QTRY_VERIFY(desktop->previewVisible());
+            }
+            QCOMPARE(list->property("currentIndex").toInt(),2);
+            // A queued keyboard update must not reopen a dismissed preview.
+            desktop->previewNavigate(-1);
+            desktop->pointerPressed(window->mapToGlobal(QPoint(4,320)));
+            QTRY_VERIFY(!desktop->previewVisible());
+            QTest::qWait(100);
+            QVERIFY(!desktop->previewVisible());
+            QTest::keyClick(window,Qt::Key_Space);
+            QTRY_VERIFY(desktop->previewVisible());
+            QTest::keyClick(window,Qt::Key_Space);
+            QTRY_VERIFY(!desktop->previewVisible());
+        }
+    }
     void wikiCollectEditAndSaveInBothThemes() {
         const auto id=history->idAt(0),original=history->fullText(id);
         QVERIFY(QMetaObject::invokeMethod(window,"openWiki",Q_ARG(QVariant,QVariant(QStringList{id}))));
@@ -336,11 +377,18 @@ private slots:
     }
     void panelLeavesNativeGlassVisibleInBothThemes() {
         QVERIFY(!window->property("background").value<QObject*>());
+        window->setProperty("nativeGlass",true);
         for(const auto& theme:{QString("dark"),QString("light")}) {
             QVERIFY(settings->setValue("theme",theme));
             const auto surface=window->property("surface").value<QColor>();
             QVERIFY(surface.alphaF()>=0 && surface.alphaF()<0.2);
             QCOMPARE(window->height(),324);
+            if(QGuiApplication::platformName()=="cocoa") {
+                QTest::qWait(30);
+                const auto image=window->grabWindow();QVERIFY(!image.isNull());
+                const auto dpr=image.devicePixelRatio();
+                QCOMPARE(image.pixelColor(qRound(4*dpr),qRound(100*dpr)).alpha(),0);
+            }
         }
     }
     void panelMotionCanReverseWithoutHidingReopenedPanel() {
