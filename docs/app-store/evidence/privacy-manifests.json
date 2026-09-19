@@ -1,0 +1,398 @@
+[
+  {
+    "path": "Contents/Frameworks/QtConcurrent.framework/Versions/A/Resources/PrivacyInfo.xcprivacy",
+    "sha256": "089a52a2b22d99aa7fbb15637c43b9fe8df14993924caf09fe9505a5c682cb9c",
+    "manifest": {
+      "NSPrivacyTracking": false,
+      "NSPrivacyCollectedDataTypes": [],
+      "NSPrivacyTrackingDomains": []
+    }
+  },
+  {
+    "path": "Contents/Frameworks/QtCore.framework/Versions/A/Resources/PrivacyInfo.xcprivacy",
+    "sha256": "089a52a2b22d99aa7fbb15637c43b9fe8df14993924caf09fe9505a5c682cb9c",
+    "manifest": {
+      "NSPrivacyTracking": false,
+      "NSPrivacyCollectedDataTypes": [],
+      "NSPrivacyTrackingDomains": []
+    }
+  },
+  {
+    "path": "Contents/Frameworks/QtDBus.framework/Versions/A/Resources/PrivacyInfo.xcprivacy",
+    "sha256": "089a52a2b22d99aa7fbb15637c43b9fe8df14993924caf09fe9505a5c682cb9c",
+    "manifest": {
+      "NSPrivacyTracking": false,
+      "NSPrivacyCollectedDataTypes": [],
+      "NSPrivacyTrackingDomains": []
+    }
+  },
+  {
+    "path": "Contents/Frameworks/QtGui.framework/Versions/A/Resources/PrivacyInfo.xcprivacy",
+    "sha256": "089a52a2b22d99aa7fbb15637c43b9fe8df14993924caf09fe9505a5c682cb9c",
+    "manifest": {
+      "NSPrivacyTracking": false,
+      "NSPrivacyCollectedDataTypes": [],
+      "NSPrivacyTrackingDomains": []
+    }
+  },
+  {
+    "path": "Contents/Frameworks/QtLabsFolderListModel.framework/Versions/A/Resources/PrivacyInfo.xcprivacy",
+    "sha256": "089a52a2b22d99aa7fbb15637c43b9fe8df14993924caf09fe9505a5c682cb9c",
+    "manifest": {
+      "NSPrivacyTracking": false,
+      "NSPrivacyCollectedDataTypes": [],
+      "NSPrivacyTrackingDomains": []
+    }
+  },
+  {
+    "path": "Contents/Frameworks/QtNetwork.framework/Versions/A/Resources/PrivacyInfo.xcprivacy",
+    "sha256": "089a52a2b22d99aa7fbb15637c43b9fe8df14993924caf09fe9505a5c682cb9c",
+    "manifest": {
+      "NSPrivacyTracking": false,
+      "NSPrivacyCollectedDataTypes": [],
+      "NSPrivacyTrackingDomains": []
+    }
+  },
+  {
+    "path": "Contents/Frameworks/QtOpenGL.framework/Versions/A/Resources/PrivacyInfo.xcprivacy",
+    "sha256": "089a52a2b22d99aa7fbb15637c43b9fe8df14993924caf09fe9505a5c682cb9c",
+    "manifest": {
+      "NSPrivacyTracking": false,
+      "NSPrivacyCollectedDataTypes": [],
+      "NSPrivacyTrackingDomains": []
+    }
+  },
+  {
+    "path": "Contents/Frameworks/QtQml.framework/Versions/A/Resources/PrivacyInfo.xcprivacy",
+    "sha256": "089a52a2b22d99aa7fbb15637c43b9fe8df14993924caf09fe9505a5c682cb9c",
+    "manifest": {
+      "NSPrivacyTracking": false,
+      "NSPrivacyCollectedDataTypes": [],
+      "NSPrivacyTrackingDomains": []
+    }
+  },
+  {
+    "path": "Contents/Frameworks/QtQmlLocalStorage.framework/Versions/A/Resources/PrivacyInfo.xcprivacy",
+    "sha256": "089a52a2b22d99aa7fbb15637c43b9fe8df14993924caf09fe9505a5c682cb9c",
+    "manifest": {
+      "NSPrivacyTracking": false,
+      "NSPrivacyCollectedDataTypes": [],
+      "NSPrivacyTrackingDomains": []
+    }
+  },
+  {
+    "path": "Contents/Frameworks/QtQmlMeta.framework/Versions/A/Resources/PrivacyInfo.xcprivacy",
+    "sha256": "089a52a2b22d99aa7fbb15637c43b9fe8df14993924caf09fe9505a5c682cb9c",
+    "manifest": {
+      "NSPrivacyTracking": false,
+      "NSPrivacyCollectedDataTypes": [],
+      "NSPrivacyTrackingDomains": []
+    }
+  },
+  {
+    "path": "Contents/Frameworks/QtQmlModels.framework/Versions/A/Resources/PrivacyInfo.xcprivacy",
+    "sha256": "089a52a2b22d99aa7fbb15637c43b9fe8df14993924caf09fe9505a5c682cb9c",
+    "manifest": {
+      "NSPrivacyTracking": false,
+      "NSPrivacyCollectedDataTypes": [],
+      "NSPrivacyTrackingDomains": []
+    }
+  },
+  {
+    "path": "Contents/Frameworks/QtQmlWorkerScript.framework/Versions/A/Resources/PrivacyInfo.xcprivacy",
+    "sha256": "089a52a2b22d99aa7fbb15637c43b9fe8df14993924caf09fe9505a5c682cb9c",
+    "manifest": {
+      "NSPrivacyTracking": false,
+      "NSPrivacyCollectedDataTypes": [],
+      "NSPrivacyTrackingDomains": []
+    }
+  },
+  {
+    "path": "Contents/Frameworks/QtQmlXmlListModel.framework/Versions/A/Resources/PrivacyInfo.xcprivacy",
+    "sha256": "089a52a2b22d99aa7fbb15637c43b9fe8df14993924caf09fe9505a5c682cb9c",
+    "manifest": {
+      "NSPrivacyTracking": false,
+      "NSPrivacyCollectedDataTypes": [],
+      "NSPrivacyTrackingDomains": []
+    }
+  },
+  {
+    "path": "Contents/Frameworks/QtQuick.framework/Versions/A/Resources/PrivacyInfo.xcprivacy",
+    "sha256": "089a52a2b22d99aa7fbb15637c43b9fe8df14993924caf09fe9505a5c682cb9c",
+    "manifest": {
+      "NSPrivacyTracking": false,
+      "NSPrivacyCollectedDataTypes": [],
+      "NSPrivacyTrackingDomains": []
+    }
+  },
+  {
+    "path": "Contents/Frameworks/QtQuickControls2.framework/Versions/A/Resources/PrivacyInfo.xcprivacy",
+    "sha256": "089a52a2b22d99aa7fbb15637c43b9fe8df14993924caf09fe9505a5c682cb9c",
+    "manifest": {
+      "NSPrivacyTracking": false,
+      "NSPrivacyCollectedDataTypes": [],
+      "NSPrivacyTrackingDomains": []
+    }
+  },
+  {
+    "path": "Contents/Frameworks/QtQuickControls2Basic.framework/Versions/A/Resources/PrivacyInfo.xcprivacy",
+    "sha256": "089a52a2b22d99aa7fbb15637c43b9fe8df14993924caf09fe9505a5c682cb9c",
+    "manifest": {
+      "NSPrivacyTracking": false,
+      "NSPrivacyCollectedDataTypes": [],
+      "NSPrivacyTrackingDomains": []
+    }
+  },
+  {
+    "path": "Contents/Frameworks/QtQuickControls2BasicStyleImpl.framework/Versions/A/Resources/PrivacyInfo.xcprivacy",
+    "sha256": "089a52a2b22d99aa7fbb15637c43b9fe8df14993924caf09fe9505a5c682cb9c",
+    "manifest": {
+      "NSPrivacyTracking": false,
+      "NSPrivacyCollectedDataTypes": [],
+      "NSPrivacyTrackingDomains": []
+    }
+  },
+  {
+    "path": "Contents/Frameworks/QtQuickControls2FluentWinUI3StyleImpl.framework/Versions/A/Resources/PrivacyInfo.xcprivacy",
+    "sha256": "089a52a2b22d99aa7fbb15637c43b9fe8df14993924caf09fe9505a5c682cb9c",
+    "manifest": {
+      "NSPrivacyTracking": false,
+      "NSPrivacyCollectedDataTypes": [],
+      "NSPrivacyTrackingDomains": []
+    }
+  },
+  {
+    "path": "Contents/Frameworks/QtQuickControls2Fusion.framework/Versions/A/Resources/PrivacyInfo.xcprivacy",
+    "sha256": "089a52a2b22d99aa7fbb15637c43b9fe8df14993924caf09fe9505a5c682cb9c",
+    "manifest": {
+      "NSPrivacyTracking": false,
+      "NSPrivacyCollectedDataTypes": [],
+      "NSPrivacyTrackingDomains": []
+    }
+  },
+  {
+    "path": "Contents/Frameworks/QtQuickControls2FusionStyleImpl.framework/Versions/A/Resources/PrivacyInfo.xcprivacy",
+    "sha256": "089a52a2b22d99aa7fbb15637c43b9fe8df14993924caf09fe9505a5c682cb9c",
+    "manifest": {
+      "NSPrivacyTracking": false,
+      "NSPrivacyCollectedDataTypes": [],
+      "NSPrivacyTrackingDomains": []
+    }
+  },
+  {
+    "path": "Contents/Frameworks/QtQuickControls2IOSStyleImpl.framework/Versions/A/Resources/PrivacyInfo.xcprivacy",
+    "sha256": "089a52a2b22d99aa7fbb15637c43b9fe8df14993924caf09fe9505a5c682cb9c",
+    "manifest": {
+      "NSPrivacyTracking": false,
+      "NSPrivacyCollectedDataTypes": [],
+      "NSPrivacyTrackingDomains": []
+    }
+  },
+  {
+    "path": "Contents/Frameworks/QtQuickControls2Imagine.framework/Versions/A/Resources/PrivacyInfo.xcprivacy",
+    "sha256": "089a52a2b22d99aa7fbb15637c43b9fe8df14993924caf09fe9505a5c682cb9c",
+    "manifest": {
+      "NSPrivacyTracking": false,
+      "NSPrivacyCollectedDataTypes": [],
+      "NSPrivacyTrackingDomains": []
+    }
+  },
+  {
+    "path": "Contents/Frameworks/QtQuickControls2ImagineStyleImpl.framework/Versions/A/Resources/PrivacyInfo.xcprivacy",
+    "sha256": "089a52a2b22d99aa7fbb15637c43b9fe8df14993924caf09fe9505a5c682cb9c",
+    "manifest": {
+      "NSPrivacyTracking": false,
+      "NSPrivacyCollectedDataTypes": [],
+      "NSPrivacyTrackingDomains": []
+    }
+  },
+  {
+    "path": "Contents/Frameworks/QtQuickControls2Impl.framework/Versions/A/Resources/PrivacyInfo.xcprivacy",
+    "sha256": "089a52a2b22d99aa7fbb15637c43b9fe8df14993924caf09fe9505a5c682cb9c",
+    "manifest": {
+      "NSPrivacyTracking": false,
+      "NSPrivacyCollectedDataTypes": [],
+      "NSPrivacyTrackingDomains": []
+    }
+  },
+  {
+    "path": "Contents/Frameworks/QtQuickControls2MacOSStyleImpl.framework/Versions/A/Resources/PrivacyInfo.xcprivacy",
+    "sha256": "089a52a2b22d99aa7fbb15637c43b9fe8df14993924caf09fe9505a5c682cb9c",
+    "manifest": {
+      "NSPrivacyTracking": false,
+      "NSPrivacyCollectedDataTypes": [],
+      "NSPrivacyTrackingDomains": []
+    }
+  },
+  {
+    "path": "Contents/Frameworks/QtQuickControls2Material.framework/Versions/A/Resources/PrivacyInfo.xcprivacy",
+    "sha256": "089a52a2b22d99aa7fbb15637c43b9fe8df14993924caf09fe9505a5c682cb9c",
+    "manifest": {
+      "NSPrivacyTracking": false,
+      "NSPrivacyCollectedDataTypes": [],
+      "NSPrivacyTrackingDomains": []
+    }
+  },
+  {
+    "path": "Contents/Frameworks/QtQuickControls2MaterialStyleImpl.framework/Versions/A/Resources/PrivacyInfo.xcprivacy",
+    "sha256": "089a52a2b22d99aa7fbb15637c43b9fe8df14993924caf09fe9505a5c682cb9c",
+    "manifest": {
+      "NSPrivacyTracking": false,
+      "NSPrivacyCollectedDataTypes": [],
+      "NSPrivacyTrackingDomains": []
+    }
+  },
+  {
+    "path": "Contents/Frameworks/QtQuickControls2Universal.framework/Versions/A/Resources/PrivacyInfo.xcprivacy",
+    "sha256": "089a52a2b22d99aa7fbb15637c43b9fe8df14993924caf09fe9505a5c682cb9c",
+    "manifest": {
+      "NSPrivacyTracking": false,
+      "NSPrivacyCollectedDataTypes": [],
+      "NSPrivacyTrackingDomains": []
+    }
+  },
+  {
+    "path": "Contents/Frameworks/QtQuickControls2UniversalStyleImpl.framework/Versions/A/Resources/PrivacyInfo.xcprivacy",
+    "sha256": "089a52a2b22d99aa7fbb15637c43b9fe8df14993924caf09fe9505a5c682cb9c",
+    "manifest": {
+      "NSPrivacyTracking": false,
+      "NSPrivacyCollectedDataTypes": [],
+      "NSPrivacyTrackingDomains": []
+    }
+  },
+  {
+    "path": "Contents/Frameworks/QtQuickDialogs2.framework/Versions/A/Resources/PrivacyInfo.xcprivacy",
+    "sha256": "089a52a2b22d99aa7fbb15637c43b9fe8df14993924caf09fe9505a5c682cb9c",
+    "manifest": {
+      "NSPrivacyTracking": false,
+      "NSPrivacyCollectedDataTypes": [],
+      "NSPrivacyTrackingDomains": []
+    }
+  },
+  {
+    "path": "Contents/Frameworks/QtQuickDialogs2QuickImpl.framework/Versions/A/Resources/PrivacyInfo.xcprivacy",
+    "sha256": "089a52a2b22d99aa7fbb15637c43b9fe8df14993924caf09fe9505a5c682cb9c",
+    "manifest": {
+      "NSPrivacyTracking": false,
+      "NSPrivacyCollectedDataTypes": [],
+      "NSPrivacyTrackingDomains": []
+    }
+  },
+  {
+    "path": "Contents/Frameworks/QtQuickDialogs2Utils.framework/Versions/A/Resources/PrivacyInfo.xcprivacy",
+    "sha256": "089a52a2b22d99aa7fbb15637c43b9fe8df14993924caf09fe9505a5c682cb9c",
+    "manifest": {
+      "NSPrivacyTracking": false,
+      "NSPrivacyCollectedDataTypes": [],
+      "NSPrivacyTrackingDomains": []
+    }
+  },
+  {
+    "path": "Contents/Frameworks/QtQuickEffects.framework/Versions/A/Resources/PrivacyInfo.xcprivacy",
+    "sha256": "089a52a2b22d99aa7fbb15637c43b9fe8df14993924caf09fe9505a5c682cb9c",
+    "manifest": {
+      "NSPrivacyTracking": false,
+      "NSPrivacyCollectedDataTypes": [],
+      "NSPrivacyTrackingDomains": []
+    }
+  },
+  {
+    "path": "Contents/Frameworks/QtQuickLayouts.framework/Versions/A/Resources/PrivacyInfo.xcprivacy",
+    "sha256": "089a52a2b22d99aa7fbb15637c43b9fe8df14993924caf09fe9505a5c682cb9c",
+    "manifest": {
+      "NSPrivacyTracking": false,
+      "NSPrivacyCollectedDataTypes": [],
+      "NSPrivacyTrackingDomains": []
+    }
+  },
+  {
+    "path": "Contents/Frameworks/QtQuickParticles.framework/Versions/A/Resources/PrivacyInfo.xcprivacy",
+    "sha256": "089a52a2b22d99aa7fbb15637c43b9fe8df14993924caf09fe9505a5c682cb9c",
+    "manifest": {
+      "NSPrivacyTracking": false,
+      "NSPrivacyCollectedDataTypes": [],
+      "NSPrivacyTrackingDomains": []
+    }
+  },
+  {
+    "path": "Contents/Frameworks/QtQuickShapes.framework/Versions/A/Resources/PrivacyInfo.xcprivacy",
+    "sha256": "089a52a2b22d99aa7fbb15637c43b9fe8df14993924caf09fe9505a5c682cb9c",
+    "manifest": {
+      "NSPrivacyTracking": false,
+      "NSPrivacyCollectedDataTypes": [],
+      "NSPrivacyTrackingDomains": []
+    }
+  },
+  {
+    "path": "Contents/Frameworks/QtQuickShapesDesignHelpers.framework/Versions/A/Resources/PrivacyInfo.xcprivacy",
+    "sha256": "089a52a2b22d99aa7fbb15637c43b9fe8df14993924caf09fe9505a5c682cb9c",
+    "manifest": {
+      "NSPrivacyTracking": false,
+      "NSPrivacyCollectedDataTypes": [],
+      "NSPrivacyTrackingDomains": []
+    }
+  },
+  {
+    "path": "Contents/Frameworks/QtQuickTemplates2.framework/Versions/A/Resources/PrivacyInfo.xcprivacy",
+    "sha256": "089a52a2b22d99aa7fbb15637c43b9fe8df14993924caf09fe9505a5c682cb9c",
+    "manifest": {
+      "NSPrivacyTracking": false,
+      "NSPrivacyCollectedDataTypes": [],
+      "NSPrivacyTrackingDomains": []
+    }
+  },
+  {
+    "path": "Contents/Frameworks/QtQuickVectorImage.framework/Versions/A/Resources/PrivacyInfo.xcprivacy",
+    "sha256": "089a52a2b22d99aa7fbb15637c43b9fe8df14993924caf09fe9505a5c682cb9c",
+    "manifest": {
+      "NSPrivacyTracking": false,
+      "NSPrivacyCollectedDataTypes": [],
+      "NSPrivacyTrackingDomains": []
+    }
+  },
+  {
+    "path": "Contents/Frameworks/QtQuickVectorImageGenerator.framework/Versions/A/Resources/PrivacyInfo.xcprivacy",
+    "sha256": "089a52a2b22d99aa7fbb15637c43b9fe8df14993924caf09fe9505a5c682cb9c",
+    "manifest": {
+      "NSPrivacyTracking": false,
+      "NSPrivacyCollectedDataTypes": [],
+      "NSPrivacyTrackingDomains": []
+    }
+  },
+  {
+    "path": "Contents/Frameworks/QtQuickVectorImageHelpers.framework/Versions/A/Resources/PrivacyInfo.xcprivacy",
+    "sha256": "089a52a2b22d99aa7fbb15637c43b9fe8df14993924caf09fe9505a5c682cb9c",
+    "manifest": {
+      "NSPrivacyTracking": false,
+      "NSPrivacyCollectedDataTypes": [],
+      "NSPrivacyTrackingDomains": []
+    }
+  },
+  {
+    "path": "Contents/Frameworks/QtSql.framework/Versions/A/Resources/PrivacyInfo.xcprivacy",
+    "sha256": "089a52a2b22d99aa7fbb15637c43b9fe8df14993924caf09fe9505a5c682cb9c",
+    "manifest": {
+      "NSPrivacyTracking": false,
+      "NSPrivacyCollectedDataTypes": [],
+      "NSPrivacyTrackingDomains": []
+    }
+  },
+  {
+    "path": "Contents/Frameworks/QtSvg.framework/Versions/A/Resources/PrivacyInfo.xcprivacy",
+    "sha256": "089a52a2b22d99aa7fbb15637c43b9fe8df14993924caf09fe9505a5c682cb9c",
+    "manifest": {
+      "NSPrivacyTracking": false,
+      "NSPrivacyCollectedDataTypes": [],
+      "NSPrivacyTrackingDomains": []
+    }
+  },
+  {
+    "path": "Contents/Frameworks/QtWidgets.framework/Versions/A/Resources/PrivacyInfo.xcprivacy",
+    "sha256": "089a52a2b22d99aa7fbb15637c43b9fe8df14993924caf09fe9505a5c682cb9c",
+    "manifest": {
+      "NSPrivacyTracking": false,
+      "NSPrivacyCollectedDataTypes": [],
+      "NSPrivacyTrackingDomains": []
+    }
+  }
+]

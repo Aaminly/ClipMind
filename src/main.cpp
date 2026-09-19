@@ -320,6 +320,10 @@ Window {
         const auto blank=rendered.pixelColor(qRound(12*scaleFactor),qRound(20*scaleFactor));
         qInfo()<<"QML backdrop alpha"<<blank.alpha();
         const bool clearBackdrop=window->property("dark").toBool() ? blank.alpha()<40 : blank.alpha()==0;
+        qInfo()<<"Smoke identity/icons"<<app.applicationDisplayName()<<app.applicationName()<<window->title()
+               <<!brandIcon.pixmap(32,32).isNull()<<!trayIcon.pixmap(22,22).isNull();
+        qInfo()<<"Smoke list"<<(list?list->property("spacing"):QVariant())<<(list?list->height():-1)
+               <<window->isVisible()<<history.rowCount();
         bool ok=app.applicationDisplayName()=="ClipMind" && app.applicationName()=="AIClipboard"
             && !brandIcon.pixmap(32,32).isNull() && !trayIcon.pixmap(22,22).isNull()
             && window->title()=="ClipMind" && clearBackdrop && window->format().alphaBufferSize()>=8 && window->height()==324 && toolbar && controls && list

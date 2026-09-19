@@ -1,0 +1,25 @@
+{
+  "date": "2026-09-19",
+  "scope": "Local Homebrew sandbox probe, not final store distribution",
+  "bundle": "clipboard/build-sandbox/probe-2htrq1pw/ClipMind Sandbox.app",
+  "qt_frameworks": 44,
+  "other_dynamic_libraries": 34,
+  "qt_spdx_sources": [
+    {
+      "path": "/opt/homebrew/Cellar/qtbase/6.11.2/share/qt/sbom/qtbase-6.11.2.spdx",
+      "sha256": "dcd4ad251e17d60c2e8c83171686e230b8b331c3a4ddc458363a3a3a6a0bd1c9"
+    },
+    {
+      "path": "/opt/homebrew/Cellar/qtdeclarative/6.11.2/share/qt/sbom/qtdeclarative-6.11.2.spdx",
+      "sha256": "3f4fd79a1042666931d325c1dcb3b87306db51ab36476063b183c8d8da8bf8d6"
+    },
+    {
+      "path": "/opt/homebrew/Cellar/qtimageformats/6.11.2/share/qt/sbom/qtimageformats-6.11.2.spdx",
+      "sha256": "69e6306ea9c1111412bbb561809e0bec0946fce6f7c94dd09fc87f96f96cdf3f"
+    },
+    {
+      "path": "/opt/homebrew/Cellar/qtsvg/6.11.2/share/qt/sbom/qtsvg-6.11.2.spdx",
+      "sha256": "783ddf7ffb87ce623969898a553a2464a068cdf0294deee82b021ea42afafd08"
+    }
+  ]
+}

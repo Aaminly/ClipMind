@@ -1,0 +1,35 @@
+file,formula,version,license_metadata,source,evidence
+libb2.1.dylib,libb2,0.98.1,"license ""CC0-1.0""",/opt/homebrew/Cellar/libb2/0.98.1/lib/libb2.1.dylib,/opt/homebrew/Cellar/libb2/0.98.1/.brew/libb2.rb
+libbrotlicommon.1.dylib,brotli,1.1.0,"license ""MIT""",/opt/homebrew/Cellar/brotli/1.1.0/lib/libbrotlicommon.1.1.0.dylib,/opt/homebrew/Cellar/brotli/1.1.0/.brew/brotli.rb
+libbrotlidec.1.dylib,brotli,1.1.0,"license ""MIT""",/opt/homebrew/Cellar/brotli/1.1.0/lib/libbrotlidec.1.1.0.dylib,/opt/homebrew/Cellar/brotli/1.1.0/.brew/brotli.rb
+libcrypto.3.dylib,openssl@3,3.6.4,"license ""Apache-2.0""",/opt/homebrew/Cellar/openssl@3/3.6.4/lib/libcrypto.3.dylib,/opt/homebrew/Cellar/openssl@3/3.6.4/.brew/openssl@3.rb
+libdbus-1.3.dylib,dbus,1.16.2_1,"license any_of: [""AFL-2.1"", ""GPL-2.0-or-later""]",/opt/homebrew/Cellar/dbus/1.16.2_1/lib/libdbus-1.3.dylib,/opt/homebrew/Cellar/dbus/1.16.2_1/.brew/dbus.rb
+libdouble-conversion.3.dylib,double-conversion,3.4.0,"license ""BSD-3-Clause""",/opt/homebrew/Cellar/double-conversion/3.4.0/lib/libdouble-conversion.3.4.0.dylib,/opt/homebrew/Cellar/double-conversion/3.4.0/.brew/double-conversion.rb
+libfreetype.6.dylib,freetype,2.14.3,"license ""FTL""",/opt/homebrew/Cellar/freetype/2.14.3/lib/libfreetype.6.dylib,/opt/homebrew/Cellar/freetype/2.14.3/.brew/freetype.rb
+libgio-2.0.0.dylib,glib,2.88.3,"license ""LGPL-2.1-or-later""",/opt/homebrew/Cellar/glib/2.88.3/lib/libgio-2.0.0.dylib,/opt/homebrew/Cellar/glib/2.88.3/.brew/glib.rb
+libglib-2.0.0.dylib,glib,2.88.3,"license ""LGPL-2.1-or-later""",/opt/homebrew/Cellar/glib/2.88.3/lib/libglib-2.0.0.dylib,/opt/homebrew/Cellar/glib/2.88.3/.brew/glib.rb
+libgmodule-2.0.0.dylib,glib,2.88.3,"license ""LGPL-2.1-or-later""",/opt/homebrew/Cellar/glib/2.88.3/lib/libgmodule-2.0.0.dylib,/opt/homebrew/Cellar/glib/2.88.3/.brew/glib.rb
+libgobject-2.0.0.dylib,glib,2.88.3,"license ""LGPL-2.1-or-later""",/opt/homebrew/Cellar/glib/2.88.3/lib/libgobject-2.0.0.dylib,/opt/homebrew/Cellar/glib/2.88.3/.brew/glib.rb
+libgraphite2.3.dylib,graphite2,1.3.15,"license any_of: [""GPL-2.0-or-later"", ""LGPL-2.1-or-later"", ""MPL-1.1+""]",/opt/homebrew/Cellar/graphite2/1.3.15/lib/libgraphite2.3.3.1.dylib,/opt/homebrew/Cellar/graphite2/1.3.15/.brew/graphite2.rb
+libgthread-2.0.0.dylib,glib,2.88.3,"license ""LGPL-2.1-or-later""",/opt/homebrew/Cellar/glib/2.88.3/lib/libgthread-2.0.0.dylib,/opt/homebrew/Cellar/glib/2.88.3/.brew/glib.rb
+libharfbuzz.0.dylib,harfbuzz,14.4.0,"license ""MIT""",/opt/homebrew/Cellar/harfbuzz/14.4.0/lib/libharfbuzz.0.dylib,/opt/homebrew/Cellar/harfbuzz/14.4.0/.brew/harfbuzz.rb
+libicudata.78.dylib,icu4c@78,78.3,"license ""ICU""",/opt/homebrew/Cellar/icu4c@78/78.3/lib/libicudata.78.3.dylib,/opt/homebrew/Cellar/icu4c@78/78.3/.brew/icu4c@78.rb
+libicui18n.78.dylib,icu4c@78,78.3,"license ""ICU""",/opt/homebrew/Cellar/icu4c@78/78.3/lib/libicui18n.78.3.dylib,/opt/homebrew/Cellar/icu4c@78/78.3/.brew/icu4c@78.rb
+libicuuc.78.dylib,icu4c@78,78.3,"license ""ICU""",/opt/homebrew/Cellar/icu4c@78/78.3/lib/libicuuc.78.3.dylib,/opt/homebrew/Cellar/icu4c@78/78.3/.brew/icu4c@78.rb
+libintl.8.dylib,gettext,1.0,"license all_of: [ ""GPL-3.0-or-later"", ""LGPL-2.1-or-later"", # libintl, libasprintf ]",/opt/homebrew/Cellar/gettext/1.0/lib/libintl.8.dylib,/opt/homebrew/Cellar/gettext/1.0/.brew/gettext.rb
+libjasper.7.dylib,jasper,4.2.9,"license ""JasPer-2.0""",/opt/homebrew/Cellar/jasper/4.2.9/lib/libjasper.7.0.0.dylib,/opt/homebrew/Cellar/jasper/4.2.9/.brew/jasper.rb
+libjpeg.8.dylib,jpeg-turbo,3.2.0,"license all_of: [ ""IJG"", # libjpeg API library and programs ""Zlib"", # libjpeg-turbo SIMD source code ""BSD-3-Clause"", # TurboJPEG API library and programs ]",/opt/homebrew/Cellar/jpeg-turbo/3.2.0/lib/libjpeg.8.3.2.dylib,/opt/homebrew/Cellar/jpeg-turbo/3.2.0/.brew/jpeg-turbo.rb
+liblcms2.2.dylib,little-cms2,2.19.1,"license ""MIT""",/opt/homebrew/Cellar/little-cms2/2.19.1/lib/liblcms2.2.dylib,/opt/homebrew/Cellar/little-cms2/2.19.1/.brew/little-cms2.rb
+liblzma.5.dylib,xz,5.6.3,"license all_of: [ ""0BSD"", ""GPL-2.0-or-later"", ]",/opt/homebrew/Cellar/xz/5.6.3/lib/liblzma.5.dylib,/opt/homebrew/Cellar/xz/5.6.3/.brew/xz.rb
+libmd4c.0.dylib,md4c,0.5.3,"license ""MIT""",/opt/homebrew/Cellar/md4c/0.5.3/lib/libmd4c.0.5.3.dylib,/opt/homebrew/Cellar/md4c/0.5.3/.brew/md4c.rb
+libmng.2.dylib,libmng,2.0.3_1,"license ""Zlib""",/opt/homebrew/Cellar/libmng/2.0.3_1/lib/libmng.2.dylib,/opt/homebrew/Cellar/libmng/2.0.3_1/.brew/libmng.rb
+libpcre2-16.0.dylib,pcre2,10.48,"license ""BSD-3-Clause""",/opt/homebrew/Cellar/pcre2/10.48/lib/libpcre2-16.0.dylib,/opt/homebrew/Cellar/pcre2/10.48/.brew/pcre2.rb
+libpcre2-8.0.dylib,pcre2,10.48,"license ""BSD-3-Clause""",/opt/homebrew/Cellar/pcre2/10.48/lib/libpcre2-8.0.dylib,/opt/homebrew/Cellar/pcre2/10.48/.brew/pcre2.rb
+libpng16.16.dylib,libpng,1.6.58,"license ""libpng-2.0""",/opt/homebrew/Cellar/libpng/1.6.58/lib/libpng16.16.dylib,/opt/homebrew/Cellar/libpng/1.6.58/.brew/libpng.rb
+libsharpyuv.0.dylib,webp,1.6.0,"license ""BSD-3-Clause""",/opt/homebrew/Cellar/webp/1.6.0/lib/libsharpyuv.0.1.2.dylib,/opt/homebrew/Cellar/webp/1.6.0/.brew/webp.rb
+libssl.3.dylib,openssl@3,3.6.4,"license ""Apache-2.0""",/opt/homebrew/Cellar/openssl@3/3.6.4/lib/libssl.3.dylib,/opt/homebrew/Cellar/openssl@3/3.6.4/.brew/openssl@3.rb
+libtiff.6.dylib,libtiff,4.7.2,"license ""libtiff""",/opt/homebrew/Cellar/libtiff/4.7.2/lib/libtiff.6.dylib,/opt/homebrew/Cellar/libtiff/4.7.2/.brew/libtiff.rb
+libwebp.7.dylib,webp,1.6.0,"license ""BSD-3-Clause""",/opt/homebrew/Cellar/webp/1.6.0/lib/libwebp.7.2.0.dylib,/opt/homebrew/Cellar/webp/1.6.0/.brew/webp.rb
+libwebpdemux.2.dylib,webp,1.6.0,"license ""BSD-3-Clause""",/opt/homebrew/Cellar/webp/1.6.0/lib/libwebpdemux.2.0.17.dylib,/opt/homebrew/Cellar/webp/1.6.0/.brew/webp.rb
+libwebpmux.3.dylib,webp,1.6.0,"license ""BSD-3-Clause""",/opt/homebrew/Cellar/webp/1.6.0/lib/libwebpmux.3.1.2.dylib,/opt/homebrew/Cellar/webp/1.6.0/.brew/webp.rb
+libzstd.1.dylib,zstd,1.5.7_1,"license all_of: [ { any_of: [""BSD-3-Clause"", ""GPL-2.0-only""] }, ""BSD-2-Clause"", # programs/zstdgrep, lib/libzstd.pc.in ""MIT"", # lib/dictBuilder/divsufsort.c ]",/opt/homebrew/Cellar/zstd/1.5.7_1/lib/libzstd.1.5.7.dylib,/opt/homebrew/Cellar/zstd/1.5.7_1/.brew/zstd.rb

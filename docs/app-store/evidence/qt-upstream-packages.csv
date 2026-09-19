@@ -1,0 +1,314 @@
+package,version,license,purpose,source
+qtbase,6.11.2,NOASSERTION,,/opt/homebrew/Cellar/qtbase/6.11.2/share/qt/sbom/qtbase-6.11.2.spdx
+syncqt,6.11.2,LicenseRef-Qt-Commercial OR GPL-3.0-only WITH Qt-GPL-exception-1.0,APPLICATION,/opt/homebrew/Cellar/qtbase/6.11.2/share/qt/sbom/qtbase-6.11.2.spdx
+Bootstrap,6.11.2,LicenseRef-Qt-Commercial OR LGPL-3.0-only OR GPL-2.0-only OR GPL-3.0-only,LIBRARY,/opt/homebrew/Cellar/qtbase/6.11.2/share/qt/sbom/qtbase-6.11.2.spdx
+moc,6.11.2,LicenseRef-Qt-Commercial OR GPL-3.0-only WITH Qt-GPL-exception-1.0,APPLICATION,/opt/homebrew/Cellar/qtbase/6.11.2/share/qt/sbom/qtbase-6.11.2.spdx
+rcc,6.11.2,LicenseRef-Qt-Commercial OR GPL-3.0-only WITH Qt-GPL-exception-1.0,APPLICATION,/opt/homebrew/Cellar/qtbase/6.11.2/share/qt/sbom/qtbase-6.11.2.spdx
+tracepointgen,6.11.2,LicenseRef-Qt-Commercial OR GPL-3.0-only WITH Qt-GPL-exception-1.0,APPLICATION,/opt/homebrew/Cellar/qtbase/6.11.2/share/qt/sbom/qtbase-6.11.2.spdx
+tracegen,6.11.2,LicenseRef-Qt-Commercial OR GPL-3.0-only WITH Qt-GPL-exception-1.0,APPLICATION,/opt/homebrew/Cellar/qtbase/6.11.2/share/qt/sbom/qtbase-6.11.2.spdx
+cmake_automoc_parser,6.11.2,LicenseRef-Qt-Commercial OR GPL-3.0-only WITH Qt-GPL-exception-1.0,APPLICATION,/opt/homebrew/Cellar/qtbase/6.11.2/share/qt/sbom/qtbase-6.11.2.spdx
+Core_Attribution_unicode-character-database,36,NOASSERTION,LIBRARY,/opt/homebrew/Cellar/qtbase/6.11.2/share/qt/sbom/qtbase-6.11.2.spdx
+Core_Attribution_unicode-cldr,v48.2,NOASSERTION,LIBRARY,/opt/homebrew/Cellar/qtbase/6.11.2/share/qt/sbom/qtbase-6.11.2.spdx
+Core_Attribution_tlexpected,41d3e1f48d682992a2230b2a715bca38b848b269,NOASSERTION,LIBRARY,/opt/homebrew/Cellar/qtbase/6.11.2/share/qt/sbom/qtbase-6.11.2.spdx
+Core_Attribution_siphash,unknown,NOASSERTION,LIBRARY,/opt/homebrew/Cellar/qtbase/6.11.2/share/qt/sbom/qtbase-6.11.2.spdx
+Core_Attribution_blake2,ed1974ea83433eba7b2d95c5dcd9ac33cb847913,NOASSERTION,LIBRARY,/opt/homebrew/Cellar/qtbase/6.11.2/share/qt/sbom/qtbase-6.11.2.spdx
+Core_Attribution_md4,unknown,NOASSERTION,LIBRARY,/opt/homebrew/Cellar/qtbase/6.11.2/share/qt/sbom/qtbase-6.11.2.spdx
+Core_Attribution_md5,unknown,NOASSERTION,LIBRARY,/opt/homebrew/Cellar/qtbase/6.11.2/share/qt/sbom/qtbase-6.11.2.spdx
+Core_Attribution_sha1,unknown,NOASSERTION,LIBRARY,/opt/homebrew/Cellar/qtbase/6.11.2/share/qt/sbom/qtbase-6.11.2.spdx
+Core_Attribution_sha3_endian,1.0.0,NOASSERTION,LIBRARY,/opt/homebrew/Cellar/qtbase/6.11.2/share/qt/sbom/qtbase-6.11.2.spdx
+Core_Attribution_sha3_keccak,3.2,NOASSERTION,LIBRARY,/opt/homebrew/Cellar/qtbase/6.11.2/share/qt/sbom/qtbase-6.11.2.spdx
+Core_Attribution_rfc6234,unknown,NOASSERTION,LIBRARY,/opt/homebrew/Cellar/qtbase/6.11.2/share/qt/sbom/qtbase-6.11.2.spdx
+Core_Attribution_tinycbor,7.0,NOASSERTION,LIBRARY,/opt/homebrew/Cellar/qtbase/6.11.2/share/qt/sbom/qtbase-6.11.2.spdx
+Core_Attribution_qeventdispatcher_cf,unknown,NOASSERTION,LIBRARY,/opt/homebrew/Cellar/qtbase/6.11.2/share/qt/sbom/qtbase-6.11.2.spdx
+Core_Attribution_easing,unknown,NOASSERTION,LIBRARY,/opt/homebrew/Cellar/qtbase/6.11.2/share/qt/sbom/qtbase-6.11.2.spdx
+Core_Attribution_forkfd,unknown,NOASSERTION,LIBRARY,/opt/homebrew/Cellar/qtbase/6.11.2/share/qt/sbom/qtbase-6.11.2.spdx
+Core_Attribution_tika-mimetypes,c29724782854bb5a319f4a1940d0828a58ace3f9,NOASSERTION,LIBRARY,/opt/homebrew/Cellar/qtbase/6.11.2/share/qt/sbom/qtbase-6.11.2.spdx
+Core,6.11.2,LicenseRef-Qt-Commercial OR LGPL-3.0-only OR GPL-2.0-only OR GPL-3.0-only,LIBRARY,/opt/homebrew/Cellar/qtbase/6.11.2/share/qt/sbom/qtbase-6.11.2.spdx
+QDarwinCameraPermissionPlugin,6.11.2,LicenseRef-Qt-Commercial OR LGPL-3.0-only OR GPL-2.0-only OR GPL-3.0-only,LIBRARY,/opt/homebrew/Cellar/qtbase/6.11.2/share/qt/sbom/qtbase-6.11.2.spdx
+QDarwinMicrophonePermissionPlugin,6.11.2,LicenseRef-Qt-Commercial OR LGPL-3.0-only OR GPL-2.0-only OR GPL-3.0-only,LIBRARY,/opt/homebrew/Cellar/qtbase/6.11.2/share/qt/sbom/qtbase-6.11.2.spdx
+QDarwinBluetoothPermissionPlugin,6.11.2,LicenseRef-Qt-Commercial OR LGPL-3.0-only OR GPL-2.0-only OR GPL-3.0-only,LIBRARY,/opt/homebrew/Cellar/qtbase/6.11.2/share/qt/sbom/qtbase-6.11.2.spdx
+QDarwinContactsPermissionPlugin,6.11.2,LicenseRef-Qt-Commercial OR LGPL-3.0-only OR GPL-2.0-only OR GPL-3.0-only,LIBRARY,/opt/homebrew/Cellar/qtbase/6.11.2/share/qt/sbom/qtbase-6.11.2.spdx
+QDarwinCalendarPermissionPlugin,6.11.2,LicenseRef-Qt-Commercial OR LGPL-3.0-only OR GPL-2.0-only OR GPL-3.0-only,LIBRARY,/opt/homebrew/Cellar/qtbase/6.11.2/share/qt/sbom/qtbase-6.11.2.spdx
+QDarwinLocationPermissionPlugin,6.11.2,LicenseRef-Qt-Commercial OR LGPL-3.0-only OR GPL-2.0-only OR GPL-3.0-only,LIBRARY,/opt/homebrew/Cellar/qtbase/6.11.2/share/qt/sbom/qtbase-6.11.2.spdx
+Concurrent,6.11.2,LicenseRef-Qt-Commercial OR LGPL-3.0-only OR GPL-2.0-only OR GPL-3.0-only,LIBRARY,/opt/homebrew/Cellar/qtbase/6.11.2/share/qt/sbom/qtbase-6.11.2.spdx
+Sql,6.11.2,LicenseRef-Qt-Commercial OR LGPL-3.0-only OR GPL-2.0-only OR GPL-3.0-only,LIBRARY,/opt/homebrew/Cellar/qtbase/6.11.2/share/qt/sbom/qtbase-6.11.2.spdx
+Network_Attribution_psl-data,2026-05-14_08-35-31_UTC,NOASSERTION,LIBRARY,/opt/homebrew/Cellar/qtbase/6.11.2/share/qt/sbom/qtbase-6.11.2.spdx
+Network_Attribution_libpsl,664f3dc85259ec65e30248a61fa1c45b7b0e4c3f,NOASSERTION,LIBRARY,/opt/homebrew/Cellar/qtbase/6.11.2/share/qt/sbom/qtbase-6.11.2.spdx
+Network,6.11.2,LicenseRef-Qt-Commercial OR LGPL-3.0-only OR GPL-2.0-only OR GPL-3.0-only,LIBRARY,/opt/homebrew/Cellar/qtbase/6.11.2/share/qt/sbom/qtbase-6.11.2.spdx
+Xml,6.11.2,LicenseRef-Qt-Commercial OR LGPL-3.0-only OR GPL-2.0-only OR GPL-3.0-only,LIBRARY,/opt/homebrew/Cellar/qtbase/6.11.2/share/qt/sbom/qtbase-6.11.2.spdx
+DBus_Attribution_libdbus-1-headers,1.13.12,NOASSERTION,LIBRARY,/opt/homebrew/Cellar/qtbase/6.11.2/share/qt/sbom/qtbase-6.11.2.spdx
+DBus,6.11.2,LicenseRef-Qt-Commercial OR LGPL-3.0-only OR GPL-2.0-only OR GPL-3.0-only,LIBRARY,/opt/homebrew/Cellar/qtbase/6.11.2/share/qt/sbom/qtbase-6.11.2.spdx
+uic,6.11.2,LicenseRef-Qt-Commercial OR GPL-3.0-only WITH Qt-GPL-exception-1.0,APPLICATION,/opt/homebrew/Cellar/qtbase/6.11.2/share/qt/sbom/qtbase-6.11.2.spdx
+qdbuscpp2xml,6.11.2,LicenseRef-Qt-Commercial OR GPL-3.0-only WITH Qt-GPL-exception-1.0,APPLICATION,/opt/homebrew/Cellar/qtbase/6.11.2/share/qt/sbom/qtbase-6.11.2.spdx
+qdbusxml2cpp,6.11.2,LicenseRef-Qt-Commercial OR GPL-3.0-only WITH Qt-GPL-exception-1.0,APPLICATION,/opt/homebrew/Cellar/qtbase/6.11.2/share/qt/sbom/qtbase-6.11.2.spdx
+qlalr,6.11.2,LicenseRef-Qt-Commercial OR GPL-3.0-only WITH Qt-GPL-exception-1.0,APPLICATION,/opt/homebrew/Cellar/qtbase/6.11.2/share/qt/sbom/qtbase-6.11.2.spdx
+qvkgen,6.11.2,LicenseRef-Qt-Commercial OR GPL-3.0-only WITH Qt-GPL-exception-1.0,APPLICATION,/opt/homebrew/Cellar/qtbase/6.11.2/share/qt/sbom/qtbase-6.11.2.spdx
+qtpaths,6.11.2,LicenseRef-Qt-Commercial OR GPL-3.0-only WITH Qt-GPL-exception-1.0,APPLICATION,/opt/homebrew/Cellar/qtbase/6.11.2/share/qt/sbom/qtbase-6.11.2.spdx
+androiddeployqt,6.11.2,LicenseRef-Qt-Commercial OR GPL-3.0-only WITH Qt-GPL-exception-1.0,APPLICATION,/opt/homebrew/Cellar/qtbase/6.11.2/share/qt/sbom/qtbase-6.11.2.spdx
+androidtestrunner,6.11.2,LicenseRef-Qt-Commercial OR GPL-3.0-only WITH Qt-GPL-exception-1.0,APPLICATION,/opt/homebrew/Cellar/qtbase/6.11.2/share/qt/sbom/qtbase-6.11.2.spdx
+macdeployqt,6.11.2,LicenseRef-Qt-Commercial OR GPL-3.0-only WITH Qt-GPL-exception-1.0,APPLICATION,/opt/homebrew/Cellar/qtbase/6.11.2/share/qt/sbom/qtbase-6.11.2.spdx
+wasmdeployqt,6.11.2,LicenseRef-Qt-Commercial OR GPL-3.0-only WITH Qt-GPL-exception-1.0,APPLICATION,/opt/homebrew/Cellar/qtbase/6.11.2/share/qt/sbom/qtbase-6.11.2.spdx
+Gui_Attribution_rhi-miniengine-d3d12-mipmap,0aa79bad78992da0b6a8279ddb9002c1753cb849,NOASSERTION,LIBRARY,/opt/homebrew/Cellar/qtbase/6.11.2/share/qt/sbom/qtbase-6.11.2.spdx
+Gui_Attribution_opengl-headers,Revision 27684,NOASSERTION,LIBRARY,/opt/homebrew/Cellar/qtbase/6.11.2/share/qt/sbom/qtbase-6.11.2.spdx
+Gui_Attribution_opengl-es2-headers,Revision 27673,NOASSERTION,LIBRARY,/opt/homebrew/Cellar/qtbase/6.11.2/share/qt/sbom/qtbase-6.11.2.spdx
+Gui_Attribution_grayraster,unknown,NOASSERTION,LIBRARY,/opt/homebrew/Cellar/qtbase/6.11.2/share/qt/sbom/qtbase-6.11.2.spdx
+Gui_Attribution_smooth-scaling-algorithm,unknown,NOASSERTION,LIBRARY,/opt/homebrew/Cellar/qtbase/6.11.2/share/qt/sbom/qtbase-6.11.2.spdx
+Gui_Attribution_xserverhelper,unknown,NOASSERTION,LIBRARY,/opt/homebrew/Cellar/qtbase/6.11.2/share/qt/sbom/qtbase-6.11.2.spdx
+Gui_Attribution_aglfn,1.7,NOASSERTION,LIBRARY,/opt/homebrew/Cellar/qtbase/6.11.2/share/qt/sbom/qtbase-6.11.2.spdx
+Gui_Attribution_vulkanmemoryallocator,3.2.1,NOASSERTION,LIBRARY,/opt/homebrew/Cellar/qtbase/6.11.2/share/qt/sbom/qtbase-6.11.2.spdx
+Gui_Attribution_emoji-segmenter,0.4.0,NOASSERTION,LIBRARY,/opt/homebrew/Cellar/qtbase/6.11.2/share/qt/sbom/qtbase-6.11.2.spdx
+Gui_Attribution_webgradients,unknown,NOASSERTION,LIBRARY,/opt/homebrew/Cellar/qtbase/6.11.2/share/qt/sbom/qtbase-6.11.2.spdx
+Gui_Attribution_icc-srgb-color-profile,unknown,NOASSERTION,LIBRARY,/opt/homebrew/Cellar/qtbase/6.11.2/share/qt/sbom/qtbase-6.11.2.spdx
+Gui_Attribution_vulkan-xml-spec,1.4.308,NOASSERTION,LIBRARY,/opt/homebrew/Cellar/qtbase/6.11.2/share/qt/sbom/qtbase-6.11.2.spdx
+Gui,6.11.2,LicenseRef-Qt-Commercial OR LGPL-3.0-only OR GPL-2.0-only OR GPL-3.0-only,LIBRARY,/opt/homebrew/Cellar/qtbase/6.11.2/share/qt/sbom/qtbase-6.11.2.spdx
+OpenGL,6.11.2,LicenseRef-Qt-Commercial OR LGPL-3.0-only OR GPL-2.0-only OR GPL-3.0-only,LIBRARY,/opt/homebrew/Cellar/qtbase/6.11.2/share/qt/sbom/qtbase-6.11.2.spdx
+Widgets,6.11.2,LicenseRef-Qt-Commercial OR LGPL-3.0-only OR GPL-2.0-only OR GPL-3.0-only,LIBRARY,/opt/homebrew/Cellar/qtbase/6.11.2/share/qt/sbom/qtbase-6.11.2.spdx
+OpenGLWidgets,6.11.2,LicenseRef-Qt-Commercial OR LGPL-3.0-only OR GPL-2.0-only OR GPL-3.0-only,LIBRARY,/opt/homebrew/Cellar/qtbase/6.11.2/share/qt/sbom/qtbase-6.11.2.spdx
+DeviceDiscoverySupportPrivate,6.11.2,LicenseRef-Qt-Commercial OR LGPL-3.0-only OR GPL-2.0-only OR GPL-3.0-only,LIBRARY,/opt/homebrew/Cellar/qtbase/6.11.2/share/qt/sbom/qtbase-6.11.2.spdx
+FbSupportPrivate,6.11.2,LicenseRef-Qt-Commercial OR LGPL-3.0-only OR GPL-2.0-only OR GPL-3.0-only,LIBRARY,/opt/homebrew/Cellar/qtbase/6.11.2/share/qt/sbom/qtbase-6.11.2.spdx
+TestInternalsPrivate_Attribution_cmake-runcmake-test-modules,3.31.5,NOASSERTION,LIBRARY,/opt/homebrew/Cellar/qtbase/6.11.2/share/qt/sbom/qtbase-6.11.2.spdx
+TestInternalsPrivate,6.11.2,LicenseRef-Qt-Commercial OR LGPL-3.0-only OR GPL-2.0-only OR GPL-3.0-only,LIBRARY,/opt/homebrew/Cellar/qtbase/6.11.2/share/qt/sbom/qtbase-6.11.2.spdx
+Test_Attribution_catch2,2.13.10,NOASSERTION,LIBRARY,/opt/homebrew/Cellar/qtbase/6.11.2/share/qt/sbom/qtbase-6.11.2.spdx
+Test_Attribution_cycle,3.3.11,NOASSERTION,LIBRARY,/opt/homebrew/Cellar/qtbase/6.11.2/share/qt/sbom/qtbase-6.11.2.spdx
+Test_Attribution_linuxperf,6.13,NOASSERTION,LIBRARY,/opt/homebrew/Cellar/qtbase/6.11.2/share/qt/sbom/qtbase-6.11.2.spdx
+Test_Attribution_valgrind,3.25.1,NOASSERTION,LIBRARY,/opt/homebrew/Cellar/qtbase/6.11.2/share/qt/sbom/qtbase-6.11.2.spdx
+Test,6.11.2,LicenseRef-Qt-Commercial OR LGPL-3.0-only OR GPL-2.0-only OR GPL-3.0-only,LIBRARY,/opt/homebrew/Cellar/qtbase/6.11.2/share/qt/sbom/qtbase-6.11.2.spdx
+PrintSupport,6.11.2,LicenseRef-Qt-Commercial OR LGPL-3.0-only OR GPL-2.0-only OR GPL-3.0-only,LIBRARY,/opt/homebrew/Cellar/qtbase/6.11.2/share/qt/sbom/qtbase-6.11.2.spdx
+QSQLiteDriverPlugin,6.11.2,LicenseRef-Qt-Commercial OR LGPL-3.0-only OR GPL-2.0-only OR GPL-3.0-only,LIBRARY,/opt/homebrew/Cellar/qtbase/6.11.2/share/qt/sbom/qtbase-6.11.2.spdx
+QMinimalIntegrationPlugin,6.11.2,LicenseRef-Qt-Commercial OR LGPL-3.0-only OR GPL-2.0-only OR GPL-3.0-only,LIBRARY,/opt/homebrew/Cellar/qtbase/6.11.2/share/qt/sbom/qtbase-6.11.2.spdx
+QOffscreenIntegrationPlugin,6.11.2,LicenseRef-Qt-Commercial OR LGPL-3.0-only OR GPL-2.0-only OR GPL-3.0-only,LIBRARY,/opt/homebrew/Cellar/qtbase/6.11.2/share/qt/sbom/qtbase-6.11.2.spdx
+QCocoaIntegrationPlugin_Attribution_cocoa-platform-plugin,unknown,NOASSERTION,LIBRARY,/opt/homebrew/Cellar/qtbase/6.11.2/share/qt/sbom/qtbase-6.11.2.spdx
+QCocoaIntegrationPlugin,6.11.2,LicenseRef-Qt-Commercial OR LGPL-3.0-only OR GPL-2.0-only OR GPL-3.0-only,LIBRARY,/opt/homebrew/Cellar/qtbase/6.11.2/share/qt/sbom/qtbase-6.11.2.spdx
+QICOPlugin,6.11.2,LicenseRef-Qt-Commercial OR LGPL-3.0-only OR GPL-2.0-only OR GPL-3.0-only,LIBRARY,/opt/homebrew/Cellar/qtbase/6.11.2/share/qt/sbom/qtbase-6.11.2.spdx
+QJpegPlugin,6.11.2,LicenseRef-Qt-Commercial OR LGPL-3.0-only OR GPL-2.0-only OR GPL-3.0-only,LIBRARY,/opt/homebrew/Cellar/qtbase/6.11.2/share/qt/sbom/qtbase-6.11.2.spdx
+QGifPlugin,6.11.2,LicenseRef-Qt-Commercial OR LGPL-3.0-only OR GPL-2.0-only OR GPL-3.0-only,LIBRARY,/opt/homebrew/Cellar/qtbase/6.11.2/share/qt/sbom/qtbase-6.11.2.spdx
+QTuioTouchPlugin,6.11.2,LicenseRef-Qt-Commercial OR LGPL-3.0-only OR GPL-2.0-only OR GPL-3.0-only,LIBRARY,/opt/homebrew/Cellar/qtbase/6.11.2/share/qt/sbom/qtbase-6.11.2.spdx
+QMacStylePlugin,6.11.2,LicenseRef-Qt-Commercial OR LGPL-3.0-only OR GPL-2.0-only OR GPL-3.0-only,LIBRARY,/opt/homebrew/Cellar/qtbase/6.11.2/share/qt/sbom/qtbase-6.11.2.spdx
+QAppleNetworkInformationPlugin,6.11.2,LicenseRef-Qt-Commercial OR LGPL-3.0-only OR GPL-2.0-only OR GPL-3.0-only,LIBRARY,/opt/homebrew/Cellar/qtbase/6.11.2/share/qt/sbom/qtbase-6.11.2.spdx
+QGlibNetworkInformationPlugin,6.11.2,LicenseRef-Qt-Commercial OR LGPL-3.0-only OR GPL-2.0-only OR GPL-3.0-only,LIBRARY,/opt/homebrew/Cellar/qtbase/6.11.2/share/qt/sbom/qtbase-6.11.2.spdx
+QSecureTransportBackendPlugin,6.11.2,LicenseRef-Qt-Commercial OR LGPL-3.0-only OR GPL-2.0-only OR GPL-3.0-only,LIBRARY,/opt/homebrew/Cellar/qtbase/6.11.2/share/qt/sbom/qtbase-6.11.2.spdx
+QTlsBackendOpenSSLPlugin,6.11.2,LicenseRef-Qt-Commercial OR LGPL-3.0-only OR GPL-2.0-only OR GPL-3.0-only,LIBRARY,/opt/homebrew/Cellar/qtbase/6.11.2/share/qt/sbom/qtbase-6.11.2.spdx
+QTlsBackendCertOnlyPlugin,6.11.2,LicenseRef-Qt-Commercial OR LGPL-3.0-only OR GPL-2.0-only OR GPL-3.0-only,LIBRARY,/opt/homebrew/Cellar/qtbase/6.11.2/share/qt/sbom/qtbase-6.11.2.spdx
+QtLibraryInfo,6.11.2,LicenseRef-Qt-Commercial OR LGPL-3.0-only OR GPL-2.0-only OR GPL-3.0-only,LIBRARY,/opt/homebrew/Cellar/qtbase/6.11.2/share/qt/sbom/qtbase-6.11.2.spdx
+qmake,6.11.2,LicenseRef-Qt-Commercial OR GPL-3.0-only WITH Qt-GPL-exception-1.0,APPLICATION,/opt/homebrew/Cellar/qtbase/6.11.2/share/qt/sbom/qtbase-6.11.2.spdx
+CMake,4.4.3,NOASSERTION,OTHER,/opt/homebrew/Cellar/qtbase/6.11.2/share/qt/sbom/qtbase-6.11.2.spdx
+CMake generator Ninja,1.13.2,NOASSERTION,OTHER,/opt/homebrew/Cellar/qtbase/6.11.2/share/qt/sbom/qtbase-6.11.2.spdx
+Compiler AppleClang,21.0.0.21000101,NOASSERTION,OTHER,/opt/homebrew/Cellar/qtbase/6.11.2/share/qt/sbom/qtbase-6.11.2.spdx
+Linker AppleClang,1267,NOASSERTION,OTHER,/opt/homebrew/Cellar/qtbase/6.11.2/share/qt/sbom/qtbase-6.11.2.spdx
+GlobalConfig,6.11.2,LicenseRef-Qt-Commercial OR LGPL-3.0-only OR GPL-2.0-only OR GPL-3.0-only,LIBRARY,/opt/homebrew/Cellar/qtbase/6.11.2/share/qt/sbom/qtbase-6.11.2.spdx
+GlobalConfigPrivate,6.11.2,LicenseRef-Qt-Commercial OR LGPL-3.0-only OR GPL-2.0-only OR GPL-3.0-only,LIBRARY,/opt/homebrew/Cellar/qtbase/6.11.2/share/qt/sbom/qtbase-6.11.2.spdx
+Platform_Attribution_extra-cmake-modules,5.84.0,NOASSERTION,LIBRARY,/opt/homebrew/Cellar/qtbase/6.11.2/share/qt/sbom/qtbase-6.11.2.spdx
+Platform_Attribution_kwin,5.13.4,NOASSERTION,LIBRARY,/opt/homebrew/Cellar/qtbase/6.11.2/share/qt/sbom/qtbase-6.11.2.spdx
+Platform,6.11.2,LicenseRef-Qt-Commercial OR LGPL-3.0-only OR GPL-2.0-only OR GPL-3.0-only,LIBRARY,/opt/homebrew/Cellar/qtbase/6.11.2/share/qt/sbom/qtbase-6.11.2.spdx
+PlatformCommonInternal,6.11.2,LicenseRef-Qt-Commercial OR LGPL-3.0-only OR GPL-2.0-only OR GPL-3.0-only,LIBRARY,/opt/homebrew/Cellar/qtbase/6.11.2/share/qt/sbom/qtbase-6.11.2.spdx
+PlatformModuleInternal,6.11.2,LicenseRef-Qt-Commercial OR LGPL-3.0-only OR GPL-2.0-only OR GPL-3.0-only,LIBRARY,/opt/homebrew/Cellar/qtbase/6.11.2/share/qt/sbom/qtbase-6.11.2.spdx
+PlatformPluginInternal,6.11.2,LicenseRef-Qt-Commercial OR LGPL-3.0-only OR GPL-2.0-only OR GPL-3.0-only,LIBRARY,/opt/homebrew/Cellar/qtbase/6.11.2/share/qt/sbom/qtbase-6.11.2.spdx
+PlatformAppInternal,6.11.2,LicenseRef-Qt-Commercial OR LGPL-3.0-only OR GPL-2.0-only OR GPL-3.0-only,LIBRARY,/opt/homebrew/Cellar/qtbase/6.11.2/share/qt/sbom/qtbase-6.11.2.spdx
+PlatformToolInternal,6.11.2,LicenseRef-Qt-Commercial OR LGPL-3.0-only OR GPL-2.0-only OR GPL-3.0-only,LIBRARY,/opt/homebrew/Cellar/qtbase/6.11.2/share/qt/sbom/qtbase-6.11.2.spdx
+PlatformExampleInternal,6.11.2,LicenseRef-Qt-Commercial OR LGPL-3.0-only OR GPL-2.0-only OR GPL-3.0-only,LIBRARY,/opt/homebrew/Cellar/qtbase/6.11.2/share/qt/sbom/qtbase-6.11.2.spdx
+WrapZSTD,unknown,NOASSERTION,LIBRARY,/opt/homebrew/Cellar/qtbase/6.11.2/share/qt/sbom/qtbase-6.11.2.spdx
+WrapZLIB,1.2.12,NOASSERTION,LIBRARY,/opt/homebrew/Cellar/qtbase/6.11.2/share/qt/sbom/qtbase-6.11.2.spdx
+WrapBacktrace,unknown,NOASSERTION,LIBRARY,/opt/homebrew/Cellar/qtbase/6.11.2/share/qt/sbom/qtbase-6.11.2.spdx
+WrapSystemDoubleConversion,3.4.0,NOASSERTION,LIBRARY,/opt/homebrew/Cellar/qtbase/6.11.2/share/qt/sbom/qtbase-6.11.2.spdx
+Libb2,0.98.1,NOASSERTION,LIBRARY,/opt/homebrew/Cellar/qtbase/6.11.2/share/qt/sbom/qtbase-6.11.2.spdx
+ICU,78.3,NOASSERTION,LIBRARY,/opt/homebrew/Cellar/qtbase/6.11.2/share/qt/sbom/qtbase-6.11.2.spdx
+WrapPCRE2,10.48,NOASSERTION,LIBRARY,/opt/homebrew/Cellar/qtbase/6.11.2/share/qt/sbom/qtbase-6.11.2.spdx
+GLIB2,unknown,NOASSERTION,LIBRARY,/opt/homebrew/Cellar/qtbase/6.11.2/share/qt/sbom/qtbase-6.11.2.spdx
+WrapRt,unknown,NOASSERTION,LIBRARY,/opt/homebrew/Cellar/qtbase/6.11.2/share/qt/sbom/qtbase-6.11.2.spdx
+WrapAtomic,unknown,NOASSERTION,LIBRARY,/opt/homebrew/Cellar/qtbase/6.11.2/share/qt/sbom/qtbase-6.11.2.spdx
+WrapBrotli,unknown,NOASSERTION,LIBRARY,/opt/homebrew/Cellar/qtbase/6.11.2/share/qt/sbom/qtbase-6.11.2.spdx
+WrapResolv,unknown,NOASSERTION,LIBRARY,/opt/homebrew/Cellar/qtbase/6.11.2/share/qt/sbom/qtbase-6.11.2.spdx
+GSSAPI,unknown,NOASSERTION,LIBRARY,/opt/homebrew/Cellar/qtbase/6.11.2/share/qt/sbom/qtbase-6.11.2.spdx
+WrapOpenSSL,unknown,NOASSERTION,LIBRARY,/opt/homebrew/Cellar/qtbase/6.11.2/share/qt/sbom/qtbase-6.11.2.spdx
+WrapDBus1,unknown,NOASSERTION,LIBRARY,/opt/homebrew/Cellar/qtbase/6.11.2/share/qt/sbom/qtbase-6.11.2.spdx
+WrapPNG,1.6.58,NOASSERTION,LIBRARY,/opt/homebrew/Cellar/qtbase/6.11.2/share/qt/sbom/qtbase-6.11.2.spdx
+WrapHarfbuzz,14.4.0,NOASSERTION,LIBRARY,/opt/homebrew/Cellar/qtbase/6.11.2/share/qt/sbom/qtbase-6.11.2.spdx
+WrapSystemMd4c,unknown,NOASSERTION,LIBRARY,/opt/homebrew/Cellar/qtbase/6.11.2/share/qt/sbom/qtbase-6.11.2.spdx
+WrapFreetype,2.14.3,NOASSERTION,LIBRARY,/opt/homebrew/Cellar/qtbase/6.11.2/share/qt/sbom/qtbase-6.11.2.spdx
+WrapOpenGL,unknown,NOASSERTION,LIBRARY,/opt/homebrew/Cellar/qtbase/6.11.2/share/qt/sbom/qtbase-6.11.2.spdx
+Cups,2.3.4,NOASSERTION,LIBRARY,/opt/homebrew/Cellar/qtbase/6.11.2/share/qt/sbom/qtbase-6.11.2.spdx
+WrapSystemSQLite3,3.51.0,NOASSERTION,LIBRARY,/opt/homebrew/Cellar/qtbase/6.11.2/share/qt/sbom/qtbase-6.11.2.spdx
+WrapJpeg,80,NOASSERTION,LIBRARY,/opt/homebrew/Cellar/qtbase/6.11.2/share/qt/sbom/qtbase-6.11.2.spdx
+qtdeclarative,6.11.2,NOASSERTION,,/opt/homebrew/Cellar/qtdeclarative/6.11.2/share/qt/sbom/qtdeclarative-6.11.2.spdx
+QmlToolingSettingsPrivate,6.11.2,LicenseRef-Qt-Commercial OR LGPL-3.0-only OR GPL-2.0-only OR GPL-3.0-only,LIBRARY,/opt/homebrew/Cellar/qtdeclarative/6.11.2/share/qt/sbom/qtdeclarative-6.11.2.spdx
+QmlTypeRegistrarPrivate,6.11.2,LicenseRef-Qt-Commercial OR LGPL-3.0-only OR GPL-2.0-only OR GPL-3.0-only,LIBRARY,/opt/homebrew/Cellar/qtdeclarative/6.11.2/share/qt/sbom/qtdeclarative-6.11.2.spdx
+QmlIntegration,6.11.2,LicenseRef-Qt-Commercial OR LGPL-3.0-only OR GPL-2.0-only OR GPL-3.0-only,LIBRARY,/opt/homebrew/Cellar/qtdeclarative/6.11.2/share/qt/sbom/qtdeclarative-6.11.2.spdx
+Qml_Attribution_masm,unknown,NOASSERTION,LIBRARY,/opt/homebrew/Cellar/qtdeclarative/6.11.2/share/qt/sbom/qtdeclarative-6.11.2.spdx
+Qml,6.11.2,LicenseRef-Qt-Commercial OR LGPL-3.0-only OR GPL-2.0-only OR GPL-3.0-only,LIBRARY,/opt/homebrew/Cellar/qtdeclarative/6.11.2/share/qt/sbom/qtdeclarative-6.11.2.spdx
+QmlModels,6.11.2,LicenseRef-Qt-Commercial OR LGPL-3.0-only OR GPL-2.0-only OR GPL-3.0-only,LIBRARY,/opt/homebrew/Cellar/qtdeclarative/6.11.2/share/qt/sbom/qtdeclarative-6.11.2.spdx
+modelsplugin,6.11.2,LicenseRef-Qt-Commercial OR LGPL-3.0-only OR GPL-2.0-only OR GPL-3.0-only,LIBRARY,/opt/homebrew/Cellar/qtdeclarative/6.11.2/share/qt/sbom/qtdeclarative-6.11.2.spdx
+QmlCore,6.11.2,LicenseRef-Qt-Commercial OR LGPL-3.0-only OR GPL-2.0-only OR GPL-3.0-only,LIBRARY,/opt/homebrew/Cellar/qtdeclarative/6.11.2/share/qt/sbom/qtdeclarative-6.11.2.spdx
+qtqmlcoreplugin,6.11.2,LicenseRef-Qt-Commercial OR LGPL-3.0-only OR GPL-2.0-only OR GPL-3.0-only,LIBRARY,/opt/homebrew/Cellar/qtdeclarative/6.11.2/share/qt/sbom/qtdeclarative-6.11.2.spdx
+QmlNetwork,6.11.2,LicenseRef-Qt-Commercial OR LGPL-3.0-only OR GPL-2.0-only OR GPL-3.0-only,LIBRARY,/opt/homebrew/Cellar/qtdeclarative/6.11.2/share/qt/sbom/qtdeclarative-6.11.2.spdx
+QmlNetworkplugin,6.11.2,LicenseRef-Qt-Commercial OR LGPL-3.0-only OR GPL-2.0-only OR GPL-3.0-only,LIBRARY,/opt/homebrew/Cellar/qtdeclarative/6.11.2/share/qt/sbom/qtdeclarative-6.11.2.spdx
+QmlWorkerScript,6.11.2,LicenseRef-Qt-Commercial OR LGPL-3.0-only OR GPL-2.0-only OR GPL-3.0-only,LIBRARY,/opt/homebrew/Cellar/qtdeclarative/6.11.2/share/qt/sbom/qtdeclarative-6.11.2.spdx
+workerscriptplugin,6.11.2,LicenseRef-Qt-Commercial OR LGPL-3.0-only OR GPL-2.0-only OR GPL-3.0-only,LIBRARY,/opt/homebrew/Cellar/qtdeclarative/6.11.2/share/qt/sbom/qtdeclarative-6.11.2.spdx
+QmlMeta,6.11.2,LicenseRef-Qt-Commercial OR LGPL-3.0-only OR GPL-2.0-only OR GPL-3.0-only,LIBRARY,/opt/homebrew/Cellar/qtdeclarative/6.11.2/share/qt/sbom/qtdeclarative-6.11.2.spdx
+qmlplugin,6.11.2,LicenseRef-Qt-Commercial OR LGPL-3.0-only OR GPL-2.0-only OR GPL-3.0-only,LIBRARY,/opt/homebrew/Cellar/qtdeclarative/6.11.2/share/qt/sbom/qtdeclarative-6.11.2.spdx
+QmlLocalStorage,6.11.2,LicenseRef-Qt-Commercial OR LGPL-3.0-only OR GPL-2.0-only OR GPL-3.0-only,LIBRARY,/opt/homebrew/Cellar/qtdeclarative/6.11.2/share/qt/sbom/qtdeclarative-6.11.2.spdx
+qmllocalstorageplugin,6.11.2,LicenseRef-Qt-Commercial OR LGPL-3.0-only OR GPL-2.0-only OR GPL-3.0-only,LIBRARY,/opt/homebrew/Cellar/qtdeclarative/6.11.2/share/qt/sbom/qtdeclarative-6.11.2.spdx
+QmlXmlListModel,6.11.2,LicenseRef-Qt-Commercial OR LGPL-3.0-only OR GPL-2.0-only OR GPL-3.0-only,LIBRARY,/opt/homebrew/Cellar/qtdeclarative/6.11.2/share/qt/sbom/qtdeclarative-6.11.2.spdx
+qmlxmllistmodelplugin,6.11.2,LicenseRef-Qt-Commercial OR LGPL-3.0-only OR GPL-2.0-only OR GPL-3.0-only,LIBRARY,/opt/homebrew/Cellar/qtdeclarative/6.11.2/share/qt/sbom/qtdeclarative-6.11.2.spdx
+quickwindow,6.11.2,LicenseRef-Qt-Commercial OR LGPL-3.0-only OR GPL-2.0-only OR GPL-3.0-only,LIBRARY,/opt/homebrew/Cellar/qtdeclarative/6.11.2/share/qt/sbom/qtdeclarative-6.11.2.spdx
+Quick,6.11.2,LicenseRef-Qt-Commercial OR LGPL-3.0-only OR GPL-2.0-only OR GPL-3.0-only,LIBRARY,/opt/homebrew/Cellar/qtdeclarative/6.11.2/share/qt/sbom/qtdeclarative-6.11.2.spdx
+qtquick2plugin,6.11.2,LicenseRef-Qt-Commercial OR LGPL-3.0-only OR GPL-2.0-only OR GPL-3.0-only,LIBRARY,/opt/homebrew/Cellar/qtdeclarative/6.11.2/share/qt/sbom/qtdeclarative-6.11.2.spdx
+QuickLayouts_Attribution_yoga,2.0.1,NOASSERTION,LIBRARY,/opt/homebrew/Cellar/qtdeclarative/6.11.2/share/qt/sbom/qtdeclarative-6.11.2.spdx
+QuickLayouts,6.11.2,LicenseRef-Qt-Commercial OR LGPL-3.0-only OR GPL-2.0-only OR GPL-3.0-only,LIBRARY,/opt/homebrew/Cellar/qtdeclarative/6.11.2/share/qt/sbom/qtdeclarative-6.11.2.spdx
+qquicklayoutsplugin,6.11.2,LicenseRef-Qt-Commercial OR LGPL-3.0-only OR GPL-2.0-only OR GPL-3.0-only,LIBRARY,/opt/homebrew/Cellar/qtdeclarative/6.11.2/share/qt/sbom/qtdeclarative-6.11.2.spdx
+QuickParticlesPrivate,6.11.2,LicenseRef-Qt-Commercial OR LGPL-3.0-only OR GPL-2.0-only OR GPL-3.0-only,LIBRARY,/opt/homebrew/Cellar/qtdeclarative/6.11.2/share/qt/sbom/qtdeclarative-6.11.2.spdx
+particlesplugin,6.11.2,LicenseRef-Qt-Commercial OR LGPL-3.0-only OR GPL-2.0-only OR GPL-3.0-only,LIBRARY,/opt/homebrew/Cellar/qtdeclarative/6.11.2/share/qt/sbom/qtdeclarative-6.11.2.spdx
+QuickEffects,6.11.2,LicenseRef-Qt-Commercial OR LGPL-3.0-only OR GPL-2.0-only OR GPL-3.0-only,LIBRARY,/opt/homebrew/Cellar/qtdeclarative/6.11.2/share/qt/sbom/qtdeclarative-6.11.2.spdx
+effectsplugin,6.11.2,LicenseRef-Qt-Commercial OR LGPL-3.0-only OR GPL-2.0-only OR GPL-3.0-only,LIBRARY,/opt/homebrew/Cellar/qtdeclarative/6.11.2/share/qt/sbom/qtdeclarative-6.11.2.spdx
+QuickShapesDesignHelpersPrivate,6.11.2,LicenseRef-Qt-Commercial OR LGPL-3.0-only OR GPL-2.0-only OR GPL-3.0-only,LIBRARY,/opt/homebrew/Cellar/qtdeclarative/6.11.2/share/qt/sbom/qtdeclarative-6.11.2.spdx
+qtquickshapesdesignhelpersplugin,6.11.2,LicenseRef-Qt-Commercial OR LGPL-3.0-only OR GPL-2.0-only OR GPL-3.0-only,LIBRARY,/opt/homebrew/Cellar/qtdeclarative/6.11.2/share/qt/sbom/qtdeclarative-6.11.2.spdx
+QuickShapes,6.11.2,LicenseRef-Qt-Commercial OR LGPL-3.0-only OR GPL-2.0-only OR GPL-3.0-only,LIBRARY,/opt/homebrew/Cellar/qtdeclarative/6.11.2/share/qt/sbom/qtdeclarative-6.11.2.spdx
+qmlshapesplugin,6.11.2,LicenseRef-Qt-Commercial OR LGPL-3.0-only OR GPL-2.0-only OR GPL-3.0-only,LIBRARY,/opt/homebrew/Cellar/qtdeclarative/6.11.2/share/qt/sbom/qtdeclarative-6.11.2.spdx
+QuickVectorImageGeneratorPrivate,6.11.2,LicenseRef-Qt-Commercial OR LGPL-3.0-only OR GPL-2.0-only OR GPL-3.0-only,LIBRARY,/opt/homebrew/Cellar/qtdeclarative/6.11.2/share/qt/sbom/qtdeclarative-6.11.2.spdx
+QuickVectorImage,6.11.2,LicenseRef-Qt-Commercial OR LGPL-3.0-only OR GPL-2.0-only OR GPL-3.0-only,LIBRARY,/opt/homebrew/Cellar/qtdeclarative/6.11.2/share/qt/sbom/qtdeclarative-6.11.2.spdx
+qquickvectorimageplugin,6.11.2,LicenseRef-Qt-Commercial OR LGPL-3.0-only OR GPL-2.0-only OR GPL-3.0-only,LIBRARY,/opt/homebrew/Cellar/qtdeclarative/6.11.2/share/qt/sbom/qtdeclarative-6.11.2.spdx
+QuickVectorImageHelpers,6.11.2,LicenseRef-Qt-Commercial OR LGPL-3.0-only OR GPL-2.0-only OR GPL-3.0-only,LIBRARY,/opt/homebrew/Cellar/qtdeclarative/6.11.2/share/qt/sbom/qtdeclarative-6.11.2.spdx
+qquickvectorimagehelpersplugin,6.11.2,LicenseRef-Qt-Commercial OR LGPL-3.0-only OR GPL-2.0-only OR GPL-3.0-only,LIBRARY,/opt/homebrew/Cellar/qtdeclarative/6.11.2/share/qt/sbom/qtdeclarative-6.11.2.spdx
+QuickWidgets,6.11.2,LicenseRef-Qt-Commercial OR LGPL-3.0-only OR GPL-2.0-only OR GPL-3.0-only,LIBRARY,/opt/homebrew/Cellar/qtdeclarative/6.11.2/share/qt/sbom/qtdeclarative-6.11.2.spdx
+QuickTemplates2,6.11.2,LicenseRef-Qt-Commercial OR LGPL-3.0-only OR GPL-2.0-only OR GPL-3.0-only,LIBRARY,/opt/homebrew/Cellar/qtdeclarative/6.11.2/share/qt/sbom/qtdeclarative-6.11.2.spdx
+qtquicktemplates2plugin,6.11.2,LicenseRef-Qt-Commercial OR LGPL-3.0-only OR GPL-2.0-only OR GPL-3.0-only,LIBRARY,/opt/homebrew/Cellar/qtdeclarative/6.11.2/share/qt/sbom/qtdeclarative-6.11.2.spdx
+QuickControls2Impl,6.11.2,LicenseRef-Qt-Commercial OR LGPL-3.0-only OR GPL-2.0-only OR GPL-3.0-only,LIBRARY,/opt/homebrew/Cellar/qtdeclarative/6.11.2/share/qt/sbom/qtdeclarative-6.11.2.spdx
+qtquickcontrols2implplugin,6.11.2,LicenseRef-Qt-Commercial OR LGPL-3.0-only OR GPL-2.0-only OR GPL-3.0-only,LIBRARY,/opt/homebrew/Cellar/qtdeclarative/6.11.2/share/qt/sbom/qtdeclarative-6.11.2.spdx
+QuickControls2BasicStyleImpl,6.11.2,LicenseRef-Qt-Commercial OR LGPL-3.0-only OR GPL-2.0-only OR GPL-3.0-only,LIBRARY,/opt/homebrew/Cellar/qtdeclarative/6.11.2/share/qt/sbom/qtdeclarative-6.11.2.spdx
+qtquickcontrols2basicstyleimplplugin,6.11.2,LicenseRef-Qt-Commercial OR LGPL-3.0-only OR GPL-2.0-only OR GPL-3.0-only,LIBRARY,/opt/homebrew/Cellar/qtdeclarative/6.11.2/share/qt/sbom/qtdeclarative-6.11.2.spdx
+QuickControls2Basic,6.11.2,LicenseRef-Qt-Commercial OR LGPL-3.0-only OR GPL-2.0-only OR GPL-3.0-only,LIBRARY,/opt/homebrew/Cellar/qtdeclarative/6.11.2/share/qt/sbom/qtdeclarative-6.11.2.spdx
+qtquickcontrols2basicstyleplugin,6.11.2,LicenseRef-Qt-Commercial OR LGPL-3.0-only OR GPL-2.0-only OR GPL-3.0-only,LIBRARY,/opt/homebrew/Cellar/qtdeclarative/6.11.2/share/qt/sbom/qtdeclarative-6.11.2.spdx
+QuickControls2FusionStyleImpl,6.11.2,LicenseRef-Qt-Commercial OR LGPL-3.0-only OR GPL-2.0-only OR GPL-3.0-only,LIBRARY,/opt/homebrew/Cellar/qtdeclarative/6.11.2/share/qt/sbom/qtdeclarative-6.11.2.spdx
+qtquickcontrols2fusionstyleimplplugin,6.11.2,LicenseRef-Qt-Commercial OR LGPL-3.0-only OR GPL-2.0-only OR GPL-3.0-only,LIBRARY,/opt/homebrew/Cellar/qtdeclarative/6.11.2/share/qt/sbom/qtdeclarative-6.11.2.spdx
+QuickControls2Fusion,6.11.2,LicenseRef-Qt-Commercial OR LGPL-3.0-only OR GPL-2.0-only OR GPL-3.0-only,LIBRARY,/opt/homebrew/Cellar/qtdeclarative/6.11.2/share/qt/sbom/qtdeclarative-6.11.2.spdx
+qtquickcontrols2fusionstyleplugin,6.11.2,LicenseRef-Qt-Commercial OR LGPL-3.0-only OR GPL-2.0-only OR GPL-3.0-only,LIBRARY,/opt/homebrew/Cellar/qtdeclarative/6.11.2/share/qt/sbom/qtdeclarative-6.11.2.spdx
+QuickControls2ImagineStyleImpl,6.11.2,LicenseRef-Qt-Commercial OR LGPL-3.0-only OR GPL-2.0-only OR GPL-3.0-only,LIBRARY,/opt/homebrew/Cellar/qtdeclarative/6.11.2/share/qt/sbom/qtdeclarative-6.11.2.spdx
+qtquickcontrols2imaginestyleimplplugin,6.11.2,LicenseRef-Qt-Commercial OR LGPL-3.0-only OR GPL-2.0-only OR GPL-3.0-only,LIBRARY,/opt/homebrew/Cellar/qtdeclarative/6.11.2/share/qt/sbom/qtdeclarative-6.11.2.spdx
+QuickControls2Imagine,6.11.2,LicenseRef-Qt-Commercial OR LGPL-3.0-only OR GPL-2.0-only OR GPL-3.0-only,LIBRARY,/opt/homebrew/Cellar/qtdeclarative/6.11.2/share/qt/sbom/qtdeclarative-6.11.2.spdx
+qtquickcontrols2imaginestyleplugin,6.11.2,LicenseRef-Qt-Commercial OR LGPL-3.0-only OR GPL-2.0-only OR GPL-3.0-only,LIBRARY,/opt/homebrew/Cellar/qtdeclarative/6.11.2/share/qt/sbom/qtdeclarative-6.11.2.spdx
+QuickControls2MaterialStyleImpl,6.11.2,LicenseRef-Qt-Commercial OR LGPL-3.0-only OR GPL-2.0-only OR GPL-3.0-only,LIBRARY,/opt/homebrew/Cellar/qtdeclarative/6.11.2/share/qt/sbom/qtdeclarative-6.11.2.spdx
+qtquickcontrols2materialstyleimplplugin,6.11.2,LicenseRef-Qt-Commercial OR LGPL-3.0-only OR GPL-2.0-only OR GPL-3.0-only,LIBRARY,/opt/homebrew/Cellar/qtdeclarative/6.11.2/share/qt/sbom/qtdeclarative-6.11.2.spdx
+QuickControls2Material_Attribution_shadow_angular_material,unknown,NOASSERTION,LIBRARY,/opt/homebrew/Cellar/qtdeclarative/6.11.2/share/qt/sbom/qtdeclarative-6.11.2.spdx
+QuickControls2Material,6.11.2,LicenseRef-Qt-Commercial OR LGPL-3.0-only OR GPL-2.0-only OR GPL-3.0-only,LIBRARY,/opt/homebrew/Cellar/qtdeclarative/6.11.2/share/qt/sbom/qtdeclarative-6.11.2.spdx
+qtquickcontrols2materialstyleplugin_Attribution_shadow_angular_material,unknown,NOASSERTION,LIBRARY,/opt/homebrew/Cellar/qtdeclarative/6.11.2/share/qt/sbom/qtdeclarative-6.11.2.spdx
+qtquickcontrols2materialstyleplugin,6.11.2,LicenseRef-Qt-Commercial OR LGPL-3.0-only OR GPL-2.0-only OR GPL-3.0-only,LIBRARY,/opt/homebrew/Cellar/qtdeclarative/6.11.2/share/qt/sbom/qtdeclarative-6.11.2.spdx
+QuickControls2UniversalStyleImpl,6.11.2,LicenseRef-Qt-Commercial OR LGPL-3.0-only OR GPL-2.0-only OR GPL-3.0-only,LIBRARY,/opt/homebrew/Cellar/qtdeclarative/6.11.2/share/qt/sbom/qtdeclarative-6.11.2.spdx
+qtquickcontrols2universalstyleimplplugin,6.11.2,LicenseRef-Qt-Commercial OR LGPL-3.0-only OR GPL-2.0-only OR GPL-3.0-only,LIBRARY,/opt/homebrew/Cellar/qtdeclarative/6.11.2/share/qt/sbom/qtdeclarative-6.11.2.spdx
+QuickControls2Universal,6.11.2,LicenseRef-Qt-Commercial OR LGPL-3.0-only OR GPL-2.0-only OR GPL-3.0-only,LIBRARY,/opt/homebrew/Cellar/qtdeclarative/6.11.2/share/qt/sbom/qtdeclarative-6.11.2.spdx
+qtquickcontrols2universalstyleplugin,6.11.2,LicenseRef-Qt-Commercial OR LGPL-3.0-only OR GPL-2.0-only OR GPL-3.0-only,LIBRARY,/opt/homebrew/Cellar/qtdeclarative/6.11.2/share/qt/sbom/qtdeclarative-6.11.2.spdx
+QuickControls2FluentWinUI3StyleImpl,6.11.2,LicenseRef-Qt-Commercial OR LGPL-3.0-only OR GPL-2.0-only OR GPL-3.0-only,LIBRARY,/opt/homebrew/Cellar/qtdeclarative/6.11.2/share/qt/sbom/qtdeclarative-6.11.2.spdx
+qtquickcontrols2fluentwinui3styleimplplugin,6.11.2,LicenseRef-Qt-Commercial OR LGPL-3.0-only OR GPL-2.0-only OR GPL-3.0-only,LIBRARY,/opt/homebrew/Cellar/qtdeclarative/6.11.2/share/qt/sbom/qtdeclarative-6.11.2.spdx
+qtquickcontrols2fluentwinui3styleplugin,6.11.2,LicenseRef-Qt-Commercial OR LGPL-3.0-only OR GPL-2.0-only OR GPL-3.0-only,LIBRARY,/opt/homebrew/Cellar/qtdeclarative/6.11.2/share/qt/sbom/qtdeclarative-6.11.2.spdx
+QuickControls2MacOSStyleImpl,6.11.2,LicenseRef-Qt-Commercial OR LGPL-3.0-only OR GPL-2.0-only OR GPL-3.0-only,LIBRARY,/opt/homebrew/Cellar/qtdeclarative/6.11.2/share/qt/sbom/qtdeclarative-6.11.2.spdx
+qtquickcontrols2macosstyleimplplugin,6.11.2,LicenseRef-Qt-Commercial OR LGPL-3.0-only OR GPL-2.0-only OR GPL-3.0-only,LIBRARY,/opt/homebrew/Cellar/qtdeclarative/6.11.2/share/qt/sbom/qtdeclarative-6.11.2.spdx
+qtquickcontrols2macosstyleplugin,6.11.2,LicenseRef-Qt-Commercial OR LGPL-3.0-only OR GPL-2.0-only OR GPL-3.0-only,LIBRARY,/opt/homebrew/Cellar/qtdeclarative/6.11.2/share/qt/sbom/qtdeclarative-6.11.2.spdx
+QuickControls2IOSStyleImpl,6.11.2,LicenseRef-Qt-Commercial OR LGPL-3.0-only OR GPL-2.0-only OR GPL-3.0-only,LIBRARY,/opt/homebrew/Cellar/qtdeclarative/6.11.2/share/qt/sbom/qtdeclarative-6.11.2.spdx
+qtquickcontrols2iosstyleimplplugin,6.11.2,LicenseRef-Qt-Commercial OR LGPL-3.0-only OR GPL-2.0-only OR GPL-3.0-only,LIBRARY,/opt/homebrew/Cellar/qtdeclarative/6.11.2/share/qt/sbom/qtdeclarative-6.11.2.spdx
+qtquickcontrols2iosstyleplugin,6.11.2,LicenseRef-Qt-Commercial OR LGPL-3.0-only OR GPL-2.0-only OR GPL-3.0-only,LIBRARY,/opt/homebrew/Cellar/qtdeclarative/6.11.2/share/qt/sbom/qtdeclarative-6.11.2.spdx
+QuickControls2,6.11.2,LicenseRef-Qt-Commercial OR LGPL-3.0-only OR GPL-2.0-only OR GPL-3.0-only,LIBRARY,/opt/homebrew/Cellar/qtdeclarative/6.11.2/share/qt/sbom/qtdeclarative-6.11.2.spdx
+qtquickcontrols2plugin,6.11.2,LicenseRef-Qt-Commercial OR LGPL-3.0-only OR GPL-2.0-only OR GPL-3.0-only,LIBRARY,/opt/homebrew/Cellar/qtdeclarative/6.11.2/share/qt/sbom/qtdeclarative-6.11.2.spdx
+qtquickcontrols2nativestyleplugin,6.11.2,LicenseRef-Qt-Commercial OR LGPL-3.0-only OR GPL-2.0-only OR GPL-3.0-only,LIBRARY,/opt/homebrew/Cellar/qtdeclarative/6.11.2/share/qt/sbom/qtdeclarative-6.11.2.spdx
+LabsSynchronizer,6.11.2,LicenseRef-Qt-Commercial OR LGPL-3.0-only OR GPL-2.0-only OR GPL-3.0-only,LIBRARY,/opt/homebrew/Cellar/qtdeclarative/6.11.2/share/qt/sbom/qtdeclarative-6.11.2.spdx
+LabsSynchronizerplugin,6.11.2,LicenseRef-Qt-Commercial OR LGPL-3.0-only OR GPL-2.0-only OR GPL-3.0-only,LIBRARY,/opt/homebrew/Cellar/qtdeclarative/6.11.2/share/qt/sbom/qtdeclarative-6.11.2.spdx
+LabsSettings,6.11.2,LicenseRef-Qt-Commercial OR LGPL-3.0-only OR GPL-2.0-only OR GPL-3.0-only,LIBRARY,/opt/homebrew/Cellar/qtdeclarative/6.11.2/share/qt/sbom/qtdeclarative-6.11.2.spdx
+qmlsettingsplugin,6.11.2,LicenseRef-Qt-Commercial OR LGPL-3.0-only OR GPL-2.0-only OR GPL-3.0-only,LIBRARY,/opt/homebrew/Cellar/qtdeclarative/6.11.2/share/qt/sbom/qtdeclarative-6.11.2.spdx
+LabsQmlModels,6.11.2,LicenseRef-Qt-Commercial OR LGPL-3.0-only OR GPL-2.0-only OR GPL-3.0-only,LIBRARY,/opt/homebrew/Cellar/qtdeclarative/6.11.2/share/qt/sbom/qtdeclarative-6.11.2.spdx
+labsmodelsplugin,6.11.2,LicenseRef-Qt-Commercial OR LGPL-3.0-only OR GPL-2.0-only OR GPL-3.0-only,LIBRARY,/opt/homebrew/Cellar/qtdeclarative/6.11.2/share/qt/sbom/qtdeclarative-6.11.2.spdx
+LabsFolderListModel,6.11.2,LicenseRef-Qt-Commercial OR LGPL-3.0-only OR GPL-2.0-only OR GPL-3.0-only,LIBRARY,/opt/homebrew/Cellar/qtdeclarative/6.11.2/share/qt/sbom/qtdeclarative-6.11.2.spdx
+qmlfolderlistmodelplugin,6.11.2,LicenseRef-Qt-Commercial OR LGPL-3.0-only OR GPL-2.0-only OR GPL-3.0-only,LIBRARY,/opt/homebrew/Cellar/qtdeclarative/6.11.2/share/qt/sbom/qtdeclarative-6.11.2.spdx
+LabsAnimation,6.11.2,LicenseRef-Qt-Commercial OR LGPL-3.0-only OR GPL-2.0-only OR GPL-3.0-only,LIBRARY,/opt/homebrew/Cellar/qtdeclarative/6.11.2/share/qt/sbom/qtdeclarative-6.11.2.spdx
+labsanimationplugin,6.11.2,LicenseRef-Qt-Commercial OR LGPL-3.0-only OR GPL-2.0-only OR GPL-3.0-only,LIBRARY,/opt/homebrew/Cellar/qtdeclarative/6.11.2/share/qt/sbom/qtdeclarative-6.11.2.spdx
+LabsPlatform,6.11.2,LicenseRef-Qt-Commercial OR LGPL-3.0-only OR GPL-2.0-only OR GPL-3.0-only,LIBRARY,/opt/homebrew/Cellar/qtdeclarative/6.11.2/share/qt/sbom/qtdeclarative-6.11.2.spdx
+LabsPlatformplugin,6.11.2,LicenseRef-Qt-Commercial OR LGPL-3.0-only OR GPL-2.0-only OR GPL-3.0-only,LIBRARY,/opt/homebrew/Cellar/qtdeclarative/6.11.2/share/qt/sbom/qtdeclarative-6.11.2.spdx
+LabsWavefrontMesh,6.11.2,LicenseRef-Qt-Commercial OR LGPL-3.0-only OR GPL-2.0-only OR GPL-3.0-only,LIBRARY,/opt/homebrew/Cellar/qtdeclarative/6.11.2/share/qt/sbom/qtdeclarative-6.11.2.spdx
+qmlwavefrontmeshplugin,6.11.2,LicenseRef-Qt-Commercial OR LGPL-3.0-only OR GPL-2.0-only OR GPL-3.0-only,LIBRARY,/opt/homebrew/Cellar/qtdeclarative/6.11.2/share/qt/sbom/qtdeclarative-6.11.2.spdx
+LabsStyleKitImpl,6.11.2,LicenseRef-Qt-Commercial OR LGPL-3.0-only OR GPL-2.0-only OR GPL-3.0-only,LIBRARY,/opt/homebrew/Cellar/qtdeclarative/6.11.2/share/qt/sbom/qtdeclarative-6.11.2.spdx
+LabsStyleKitImplplugin,6.11.2,LicenseRef-Qt-Commercial OR LGPL-3.0-only OR GPL-2.0-only OR GPL-3.0-only,LIBRARY,/opt/homebrew/Cellar/qtdeclarative/6.11.2/share/qt/sbom/qtdeclarative-6.11.2.spdx
+LabsStyleKit,6.11.2,LicenseRef-Qt-Commercial OR LGPL-3.0-only OR GPL-2.0-only OR GPL-3.0-only,LIBRARY,/opt/homebrew/Cellar/qtdeclarative/6.11.2/share/qt/sbom/qtdeclarative-6.11.2.spdx
+LabsStyleKitplugin,6.11.2,LicenseRef-Qt-Commercial OR LGPL-3.0-only OR GPL-2.0-only OR GPL-3.0-only,LIBRARY,/opt/homebrew/Cellar/qtdeclarative/6.11.2/share/qt/sbom/qtdeclarative-6.11.2.spdx
+LabsSharedImage,6.11.2,LicenseRef-Qt-Commercial OR LGPL-3.0-only OR GPL-2.0-only OR GPL-3.0-only,LIBRARY,/opt/homebrew/Cellar/qtdeclarative/6.11.2/share/qt/sbom/qtdeclarative-6.11.2.spdx
+sharedimageplugin,6.11.2,LicenseRef-Qt-Commercial OR LGPL-3.0-only OR GPL-2.0-only OR GPL-3.0-only,LIBRARY,/opt/homebrew/Cellar/qtdeclarative/6.11.2/share/qt/sbom/qtdeclarative-6.11.2.spdx
+QuickDialogs2Utils,6.11.2,LicenseRef-Qt-Commercial OR LGPL-3.0-only OR GPL-2.0-only OR GPL-3.0-only,LIBRARY,/opt/homebrew/Cellar/qtdeclarative/6.11.2/share/qt/sbom/qtdeclarative-6.11.2.spdx
+QuickDialogs2QuickImpl,6.11.2,LicenseRef-Qt-Commercial OR LGPL-3.0-only OR GPL-2.0-only OR GPL-3.0-only,LIBRARY,/opt/homebrew/Cellar/qtdeclarative/6.11.2/share/qt/sbom/qtdeclarative-6.11.2.spdx
+qtquickdialogs2quickimplplugin,6.11.2,LicenseRef-Qt-Commercial OR LGPL-3.0-only OR GPL-2.0-only OR GPL-3.0-only,LIBRARY,/opt/homebrew/Cellar/qtdeclarative/6.11.2/share/qt/sbom/qtdeclarative-6.11.2.spdx
+QuickDialogs2,6.11.2,LicenseRef-Qt-Commercial OR LGPL-3.0-only OR GPL-2.0-only OR GPL-3.0-only,LIBRARY,/opt/homebrew/Cellar/qtdeclarative/6.11.2/share/qt/sbom/qtdeclarative-6.11.2.spdx
+qtquickdialogsplugin,6.11.2,LicenseRef-Qt-Commercial OR LGPL-3.0-only OR GPL-2.0-only OR GPL-3.0-only,LIBRARY,/opt/homebrew/Cellar/qtdeclarative/6.11.2/share/qt/sbom/qtdeclarative-6.11.2.spdx
+QmlCompiler,6.11.2,LicenseRef-Qt-Commercial OR LGPL-3.0-only OR GPL-2.0-only OR GPL-3.0-only,LIBRARY,/opt/homebrew/Cellar/qtdeclarative/6.11.2/share/qt/sbom/qtdeclarative-6.11.2.spdx
+QmlDomPrivate,6.11.2,LicenseRef-Qt-Commercial OR LGPL-3.0-only OR GPL-2.0-only OR GPL-3.0-only,LIBRARY,/opt/homebrew/Cellar/qtdeclarative/6.11.2/share/qt/sbom/qtdeclarative-6.11.2.spdx
+QmltcPrivate,6.11.2,LicenseRef-Qt-Commercial OR LGPL-3.0-only OR GPL-2.0-only OR GPL-3.0-only,LIBRARY,/opt/homebrew/Cellar/qtdeclarative/6.11.2/share/qt/sbom/qtdeclarative-6.11.2.spdx
+QmlFormatPrivate,6.11.2,LicenseRef-Qt-Commercial OR LGPL-3.0-only OR GPL-2.0-only OR GPL-3.0-only,LIBRARY,/opt/homebrew/Cellar/qtdeclarative/6.11.2/share/qt/sbom/qtdeclarative-6.11.2.spdx
+qmlaotstats,6.11.2,LicenseRef-Qt-Commercial OR GPL-3.0-only WITH Qt-GPL-exception-1.0,APPLICATION,/opt/homebrew/Cellar/qtdeclarative/6.11.2/share/qt/sbom/qtdeclarative-6.11.2.spdx
+qmlcachegen,6.11.2,LicenseRef-Qt-Commercial OR GPL-3.0-only WITH Qt-GPL-exception-1.0,APPLICATION,/opt/homebrew/Cellar/qtdeclarative/6.11.2/share/qt/sbom/qtdeclarative-6.11.2.spdx
+QmlLSPrivate,6.11.2,LicenseRef-Qt-Commercial OR LGPL-3.0-only OR GPL-2.0-only OR GPL-3.0-only,LIBRARY,/opt/homebrew/Cellar/qtdeclarative/6.11.2/share/qt/sbom/qtdeclarative-6.11.2.spdx
+PacketProtocolPrivate,6.11.2,LicenseRef-Qt-Commercial OR LGPL-3.0-only OR GPL-2.0-only OR GPL-3.0-only,LIBRARY,/opt/homebrew/Cellar/qtdeclarative/6.11.2/share/qt/sbom/qtdeclarative-6.11.2.spdx
+QQmlNativeDebugConnectorFactoryPlugin,6.11.2,LicenseRef-Qt-Commercial OR LGPL-3.0-only OR GPL-2.0-only OR GPL-3.0-only,LIBRARY,/opt/homebrew/Cellar/qtdeclarative/6.11.2/share/qt/sbom/qtdeclarative-6.11.2.spdx
+QDebugMessageServiceFactoryPlugin,6.11.2,LicenseRef-Qt-Commercial OR LGPL-3.0-only OR GPL-2.0-only OR GPL-3.0-only,LIBRARY,/opt/homebrew/Cellar/qtdeclarative/6.11.2/share/qt/sbom/qtdeclarative-6.11.2.spdx
+QQmlProfilerServiceFactoryPlugin,6.11.2,LicenseRef-Qt-Commercial OR LGPL-3.0-only OR GPL-2.0-only OR GPL-3.0-only,LIBRARY,/opt/homebrew/Cellar/qtdeclarative/6.11.2/share/qt/sbom/qtdeclarative-6.11.2.spdx
+QQmlDebuggerServiceFactoryPlugin,6.11.2,LicenseRef-Qt-Commercial OR LGPL-3.0-only OR GPL-2.0-only OR GPL-3.0-only,LIBRARY,/opt/homebrew/Cellar/qtdeclarative/6.11.2/share/qt/sbom/qtdeclarative-6.11.2.spdx
+QQmlNativeDebugServiceFactoryPlugin,6.11.2,LicenseRef-Qt-Commercial OR LGPL-3.0-only OR GPL-2.0-only OR GPL-3.0-only,LIBRARY,/opt/homebrew/Cellar/qtdeclarative/6.11.2/share/qt/sbom/qtdeclarative-6.11.2.spdx
+QQmlDebugServerFactoryPlugin,6.11.2,LicenseRef-Qt-Commercial OR LGPL-3.0-only OR GPL-2.0-only OR GPL-3.0-only,LIBRARY,/opt/homebrew/Cellar/qtdeclarative/6.11.2/share/qt/sbom/qtdeclarative-6.11.2.spdx
+QTcpServerConnectionFactoryPlugin,6.11.2,LicenseRef-Qt-Commercial OR LGPL-3.0-only OR GPL-2.0-only OR GPL-3.0-only,LIBRARY,/opt/homebrew/Cellar/qtdeclarative/6.11.2/share/qt/sbom/qtdeclarative-6.11.2.spdx
+QLocalClientConnectionFactoryPlugin,6.11.2,LicenseRef-Qt-Commercial OR LGPL-3.0-only OR GPL-2.0-only OR GPL-3.0-only,LIBRARY,/opt/homebrew/Cellar/qtdeclarative/6.11.2/share/qt/sbom/qtdeclarative-6.11.2.spdx
+QQmlInspectorServiceFactoryPlugin,6.11.2,LicenseRef-Qt-Commercial OR LGPL-3.0-only OR GPL-2.0-only OR GPL-3.0-only,LIBRARY,/opt/homebrew/Cellar/qtdeclarative/6.11.2/share/qt/sbom/qtdeclarative-6.11.2.spdx
+QQuickEventReplayServiceFactoryPlugin,6.11.2,LicenseRef-Qt-Commercial OR LGPL-3.0-only OR GPL-2.0-only OR GPL-3.0-only,LIBRARY,/opt/homebrew/Cellar/qtdeclarative/6.11.2/share/qt/sbom/qtdeclarative-6.11.2.spdx
+QQuickProfilerAdapterFactoryPlugin,6.11.2,LicenseRef-Qt-Commercial OR LGPL-3.0-only OR GPL-2.0-only OR GPL-3.0-only,LIBRARY,/opt/homebrew/Cellar/qtdeclarative/6.11.2/share/qt/sbom/qtdeclarative-6.11.2.spdx
+QQmlPreviewServiceFactoryPlugin,6.11.2,LicenseRef-Qt-Commercial OR LGPL-3.0-only OR GPL-2.0-only OR GPL-3.0-only,LIBRARY,/opt/homebrew/Cellar/qtdeclarative/6.11.2/share/qt/sbom/qtdeclarative-6.11.2.spdx
+QmlLintQuickPlugin,6.11.2,LicenseRef-Qt-Commercial OR LGPL-3.0-only OR GPL-2.0-only OR GPL-3.0-only,LIBRARY,/opt/homebrew/Cellar/qtdeclarative/6.11.2/share/qt/sbom/qtdeclarative-6.11.2.spdx
+QmlLintQdsPlugin,6.11.2,LicenseRef-Qt-Commercial OR LGPL-3.0-only OR GPL-2.0-only OR GPL-3.0-only,LIBRARY,/opt/homebrew/Cellar/qtdeclarative/6.11.2/share/qt/sbom/qtdeclarative-6.11.2.spdx
+QmlLSQuickPlugin,6.11.2,LicenseRef-Qt-Commercial OR LGPL-3.0-only OR GPL-2.0-only OR GPL-3.0-only,LIBRARY,/opt/homebrew/Cellar/qtdeclarative/6.11.2/share/qt/sbom/qtdeclarative-6.11.2.spdx
+quicktooling,6.11.2,LicenseRef-Qt-Commercial OR LGPL-3.0-only OR GPL-2.0-only OR GPL-3.0-only,LIBRARY,/opt/homebrew/Cellar/qtdeclarative/6.11.2/share/qt/sbom/qtdeclarative-6.11.2.spdx
+QmlDebugPrivate,6.11.2,LicenseRef-Qt-Commercial OR LGPL-3.0-only OR GPL-2.0-only OR GPL-3.0-only,LIBRARY,/opt/homebrew/Cellar/qtdeclarative/6.11.2/share/qt/sbom/qtdeclarative-6.11.2.spdx
+QuickTest,6.11.2,LicenseRef-Qt-Commercial OR LGPL-3.0-only OR GPL-2.0-only OR GPL-3.0-only,LIBRARY,/opt/homebrew/Cellar/qtdeclarative/6.11.2/share/qt/sbom/qtdeclarative-6.11.2.spdx
+QuickTestplugin,6.11.2,LicenseRef-Qt-Commercial OR LGPL-3.0-only OR GPL-2.0-only OR GPL-3.0-only,LIBRARY,/opt/homebrew/Cellar/qtdeclarative/6.11.2/share/qt/sbom/qtdeclarative-6.11.2.spdx
+QuickTestUtilsPrivate,6.11.2,LicenseRef-Qt-Commercial OR GPL-3.0-only,LIBRARY,/opt/homebrew/Cellar/qtdeclarative/6.11.2/share/qt/sbom/qtdeclarative-6.11.2.spdx
+QuickControlsTestUtilsPrivate,6.11.2,LicenseRef-Qt-Commercial OR GPL-3.0-only,LIBRARY,/opt/homebrew/Cellar/qtdeclarative/6.11.2/share/qt/sbom/qtdeclarative-6.11.2.spdx
+QuickControlsTestUtilsPrivateplugin,6.11.2,LicenseRef-Qt-Commercial OR LGPL-3.0-only OR GPL-2.0-only OR GPL-3.0-only,LIBRARY,/opt/homebrew/Cellar/qtdeclarative/6.11.2/share/qt/sbom/qtdeclarative-6.11.2.spdx
+qmldom,6.11.2,LicenseRef-Qt-Commercial OR GPL-3.0-only WITH Qt-GPL-exception-1.0,APPLICATION,/opt/homebrew/Cellar/qtdeclarative/6.11.2/share/qt/sbom/qtdeclarative-6.11.2.spdx
+qmllint,6.11.2,LicenseRef-Qt-Commercial OR GPL-3.0-only WITH Qt-GPL-exception-1.0,APPLICATION,/opt/homebrew/Cellar/qtdeclarative/6.11.2/share/qt/sbom/qtdeclarative-6.11.2.spdx
+qmltc,6.11.2,LicenseRef-Qt-Commercial OR GPL-3.0-only WITH Qt-GPL-exception-1.0,APPLICATION,/opt/homebrew/Cellar/qtdeclarative/6.11.2/share/qt/sbom/qtdeclarative-6.11.2.spdx
+qmltyperegistrar,6.11.2,LicenseRef-Qt-Commercial OR GPL-3.0-only WITH Qt-GPL-exception-1.0,APPLICATION,/opt/homebrew/Cellar/qtdeclarative/6.11.2/share/qt/sbom/qtdeclarative-6.11.2.spdx
+qmljsrootgen,6.11.2,LicenseRef-Qt-Commercial OR GPL-3.0-only WITH Qt-GPL-exception-1.0,APPLICATION,/opt/homebrew/Cellar/qtdeclarative/6.11.2/share/qt/sbom/qtdeclarative-6.11.2.spdx
+qmlformat,6.11.2,LicenseRef-Qt-Commercial OR GPL-3.0-only WITH Qt-GPL-exception-1.0,APPLICATION,/opt/homebrew/Cellar/qtdeclarative/6.11.2/share/qt/sbom/qtdeclarative-6.11.2.spdx
+qmlcontextpropertydump,6.11.2,LicenseRef-Qt-Commercial OR GPL-3.0-only WITH Qt-GPL-exception-1.0,APPLICATION,/opt/homebrew/Cellar/qtdeclarative/6.11.2/share/qt/sbom/qtdeclarative-6.11.2.spdx
+qmlimportscanner,6.11.2,LicenseRef-Qt-Commercial OR GPL-3.0-only WITH Qt-GPL-exception-1.0,APPLICATION,/opt/homebrew/Cellar/qtdeclarative/6.11.2/share/qt/sbom/qtdeclarative-6.11.2.spdx
+qmlls,6.11.2,LicenseRef-Qt-Commercial OR GPL-3.0-only WITH Qt-GPL-exception-1.0,APPLICATION,/opt/homebrew/Cellar/qtdeclarative/6.11.2/share/qt/sbom/qtdeclarative-6.11.2.spdx
+qml_tool,6.11.2,LicenseRef-Qt-Commercial OR GPL-3.0-only WITH Qt-GPL-exception-1.0,APPLICATION,/opt/homebrew/Cellar/qtdeclarative/6.11.2/share/qt/sbom/qtdeclarative-6.11.2.spdx
+qmlprofiler,6.11.2,LicenseRef-Qt-Commercial OR GPL-3.0-only WITH Qt-GPL-exception-1.0,APPLICATION,/opt/homebrew/Cellar/qtdeclarative/6.11.2/share/qt/sbom/qtdeclarative-6.11.2.spdx
+qmlpreview,6.11.2,LicenseRef-Qt-Commercial OR GPL-3.0-only WITH Qt-GPL-exception-1.0,APPLICATION,/opt/homebrew/Cellar/qtdeclarative/6.11.2/share/qt/sbom/qtdeclarative-6.11.2.spdx
+qmlscene,6.11.2,LicenseRef-Qt-Commercial OR GPL-3.0-only WITH Qt-GPL-exception-1.0,APPLICATION,/opt/homebrew/Cellar/qtdeclarative/6.11.2/share/qt/sbom/qtdeclarative-6.11.2.spdx
+qmltime,6.11.2,LicenseRef-Qt-Commercial OR GPL-3.0-only WITH Qt-GPL-exception-1.0,APPLICATION,/opt/homebrew/Cellar/qtdeclarative/6.11.2/share/qt/sbom/qtdeclarative-6.11.2.spdx
+qmlplugindump,6.11.2,LicenseRef-Qt-Commercial OR GPL-3.0-only WITH Qt-GPL-exception-1.0,APPLICATION,/opt/homebrew/Cellar/qtdeclarative/6.11.2/share/qt/sbom/qtdeclarative-6.11.2.spdx
+qmltestrunner,6.11.2,LicenseRef-Qt-Commercial OR GPL-3.0-only WITH Qt-GPL-exception-1.0,APPLICATION,/opt/homebrew/Cellar/qtdeclarative/6.11.2/share/qt/sbom/qtdeclarative-6.11.2.spdx
+qmleasing,6.11.2,LicenseRef-Qt-Commercial OR GPL-3.0-only WITH Qt-GPL-exception-1.0,APPLICATION,/opt/homebrew/Cellar/qtdeclarative/6.11.2/share/qt/sbom/qtdeclarative-6.11.2.spdx
+svgtoqml,6.11.2,LicenseRef-Qt-Commercial OR GPL-3.0-only WITH Qt-GPL-exception-1.0,APPLICATION,/opt/homebrew/Cellar/qtdeclarative/6.11.2/share/qt/sbom/qtdeclarative-6.11.2.spdx
+CMake,4.4.3,NOASSERTION,OTHER,/opt/homebrew/Cellar/qtdeclarative/6.11.2/share/qt/sbom/qtdeclarative-6.11.2.spdx
+CMake generator Ninja,1.13.2,NOASSERTION,OTHER,/opt/homebrew/Cellar/qtdeclarative/6.11.2/share/qt/sbom/qtdeclarative-6.11.2.spdx
+Compiler AppleClang,21.0.0.21000101,NOASSERTION,OTHER,/opt/homebrew/Cellar/qtdeclarative/6.11.2/share/qt/sbom/qtdeclarative-6.11.2.spdx
+Linker AppleClang,1267,NOASSERTION,OTHER,/opt/homebrew/Cellar/qtdeclarative/6.11.2/share/qt/sbom/qtdeclarative-6.11.2.spdx
+qtimageformats,6.11.2,NOASSERTION,,/opt/homebrew/Cellar/qtimageformats/6.11.2/share/qt/sbom/qtimageformats-6.11.2.spdx
+QTgaPlugin,6.11.2,LicenseRef-Qt-Commercial OR LGPL-3.0-only OR GPL-2.0-only OR GPL-3.0-only,LIBRARY,/opt/homebrew/Cellar/qtimageformats/6.11.2/share/qt/sbom/qtimageformats-6.11.2.spdx
+QWbmpPlugin,6.11.2,LicenseRef-Qt-Commercial OR LGPL-3.0-only OR GPL-2.0-only OR GPL-3.0-only,LIBRARY,/opt/homebrew/Cellar/qtimageformats/6.11.2/share/qt/sbom/qtimageformats-6.11.2.spdx
+QTiffPlugin,6.11.2,LicenseRef-Qt-Commercial OR LGPL-3.0-only OR GPL-2.0-only OR GPL-3.0-only,LIBRARY,/opt/homebrew/Cellar/qtimageformats/6.11.2/share/qt/sbom/qtimageformats-6.11.2.spdx
+QWebpPlugin,6.11.2,LicenseRef-Qt-Commercial OR LGPL-3.0-only OR GPL-2.0-only OR GPL-3.0-only,LIBRARY,/opt/homebrew/Cellar/qtimageformats/6.11.2/share/qt/sbom/qtimageformats-6.11.2.spdx
+QMacHeifPlugin,6.11.2,LicenseRef-Qt-Commercial OR LGPL-3.0-only OR GPL-2.0-only OR GPL-3.0-only,LIBRARY,/opt/homebrew/Cellar/qtimageformats/6.11.2/share/qt/sbom/qtimageformats-6.11.2.spdx
+QICNSPlugin,6.11.2,LicenseRef-Qt-Commercial OR LGPL-3.0-only OR GPL-2.0-only OR GPL-3.0-only,LIBRARY,/opt/homebrew/Cellar/qtimageformats/6.11.2/share/qt/sbom/qtimageformats-6.11.2.spdx
+QMngPlugin,6.11.2,LicenseRef-Qt-Commercial OR LGPL-3.0-only OR GPL-2.0-only OR GPL-3.0-only,LIBRARY,/opt/homebrew/Cellar/qtimageformats/6.11.2/share/qt/sbom/qtimageformats-6.11.2.spdx
+QJp2Plugin,6.11.2,LicenseRef-Qt-Commercial OR LGPL-3.0-only OR GPL-2.0-only OR GPL-3.0-only,LIBRARY,/opt/homebrew/Cellar/qtimageformats/6.11.2/share/qt/sbom/qtimageformats-6.11.2.spdx
+CMake,4.4.3,NOASSERTION,OTHER,/opt/homebrew/Cellar/qtimageformats/6.11.2/share/qt/sbom/qtimageformats-6.11.2.spdx
+CMake generator Ninja,1.13.2,NOASSERTION,OTHER,/opt/homebrew/Cellar/qtimageformats/6.11.2/share/qt/sbom/qtimageformats-6.11.2.spdx
+Compiler AppleClang,21.0.0.21000101,NOASSERTION,OTHER,/opt/homebrew/Cellar/qtimageformats/6.11.2/share/qt/sbom/qtimageformats-6.11.2.spdx
+Linker AppleClang,1267,NOASSERTION,OTHER,/opt/homebrew/Cellar/qtimageformats/6.11.2/share/qt/sbom/qtimageformats-6.11.2.spdx
+TIFF,4.7.2,NOASSERTION,LIBRARY,/opt/homebrew/Cellar/qtimageformats/6.11.2/share/qt/sbom/qtimageformats-6.11.2.spdx
+WrapWebP,unknown,NOASSERTION,LIBRARY,/opt/homebrew/Cellar/qtimageformats/6.11.2/share/qt/sbom/qtimageformats-6.11.2.spdx
+Libmng,unknown,NOASSERTION,LIBRARY,/opt/homebrew/Cellar/qtimageformats/6.11.2/share/qt/sbom/qtimageformats-6.11.2.spdx
+WrapJasper,unknown,NOASSERTION,LIBRARY,/opt/homebrew/Cellar/qtimageformats/6.11.2/share/qt/sbom/qtimageformats-6.11.2.spdx
+qtsvg,6.11.2,NOASSERTION,,/opt/homebrew/Cellar/qtsvg/6.11.2/share/qt/sbom/qtsvg-6.11.2.spdx
+Svg_Attribution_xsvg,unknown,NOASSERTION,LIBRARY,/opt/homebrew/Cellar/qtsvg/6.11.2/share/qt/sbom/qtsvg-6.11.2.spdx
+Svg,6.11.2,LicenseRef-Qt-Commercial OR LGPL-3.0-only OR GPL-2.0-only OR GPL-3.0-only,LIBRARY,/opt/homebrew/Cellar/qtsvg/6.11.2/share/qt/sbom/qtsvg-6.11.2.spdx
+QSvgIconPlugin,6.11.2,LicenseRef-Qt-Commercial OR LGPL-3.0-only OR GPL-2.0-only OR GPL-3.0-only,LIBRARY,/opt/homebrew/Cellar/qtsvg/6.11.2/share/qt/sbom/qtsvg-6.11.2.spdx
+QSvgPlugin,6.11.2,LicenseRef-Qt-Commercial OR LGPL-3.0-only OR GPL-2.0-only OR GPL-3.0-only,LIBRARY,/opt/homebrew/Cellar/qtsvg/6.11.2/share/qt/sbom/qtsvg-6.11.2.spdx
+SvgWidgets,6.11.2,LicenseRef-Qt-Commercial OR LGPL-3.0-only OR GPL-2.0-only OR GPL-3.0-only,LIBRARY,/opt/homebrew/Cellar/qtsvg/6.11.2/share/qt/sbom/qtsvg-6.11.2.spdx
+CMake,4.4.3,NOASSERTION,OTHER,/opt/homebrew/Cellar/qtsvg/6.11.2/share/qt/sbom/qtsvg-6.11.2.spdx
+CMake generator Ninja,1.13.2,NOASSERTION,OTHER,/opt/homebrew/Cellar/qtsvg/6.11.2/share/qt/sbom/qtsvg-6.11.2.spdx
+Compiler AppleClang,21.0.0.21000101,NOASSERTION,OTHER,/opt/homebrew/Cellar/qtsvg/6.11.2/share/qt/sbom/qtsvg-6.11.2.spdx
+Linker AppleClang,1267,NOASSERTION,OTHER,/opt/homebrew/Cellar/qtsvg/6.11.2/share/qt/sbom/qtsvg-6.11.2.spdx
+WrapZLIB,1.2.12,NOASSERTION,LIBRARY,/opt/homebrew/Cellar/qtsvg/6.11.2/share/qt/sbom/qtsvg-6.11.2.spdx
