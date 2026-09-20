@@ -4,7 +4,7 @@ Qt Quick/QML 界面、C++ 数据核心，macOS / Windows 分别接原生系统 A
 
 ## 使用
 
-macOS 开发包：`dist/ClipMind.app`。默认 Control+Option+V 呼出底部卡片带，现有 Paste 的 Option+C 不变；可在设置中调整，冲突时保留原快捷键。
+macOS 日常开发入口固定为 `build/ClipMind.app`，在 `clipboard/` 执行 `open "$PWD/build/ClipMind.app"`。每台开发机器只保留一个常驻实例，更新原路径，不使用 `open -n`；沙盒测试前退出日常实例，结束后退出测试实例并清理临时应用包，再恢复日常入口。`dist/` 仅用于发布打包，详见 [开发规则](AGENTS.md)。默认 Control+Option+V 呼出底部卡片带，现有 Paste 的 Option+C 不变；可在设置中调整，冲突时保留原快捷键。
 
 - 点击选卡，方向键切换，空格预览，回车或双击粘贴，Esc 收起。Mac 直接粘贴需要用户授予辅助功能权限；权限后的真实目标应用验收尚未完成。
 - 搜索入口默认收起。右键菜单包含复制、纯文本、编辑、OCR、收藏夹、队列和删除，主界面不再铺满操作按钮。
