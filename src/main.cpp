@@ -8,6 +8,7 @@
 #include "platform/DesktopBridge.h"
 #ifdef Q_OS_MACOS
 #include "platform/MacSettings.h"
+#include "core/ICloudSync.h"
 #endif
 #include <QApplication>
 #include <QTranslator>
@@ -172,7 +173,12 @@ int main(int argc,char** argv) {
     maintenance.start(60000);
     startupMark("preferences");
 #ifdef Q_OS_MACOS
+    ICloudSync cloudSync(directory,&preferences);
     MacSettings nativeSettings(&preferences,&history,&aiClient,&desktop,QCoreApplication::applicationDirPath()+"/AIClipboardMCP");
+    nativeSettings.setSyncService(&cloudSync);
+    QObject::connect(&cloudSync,&ICloudSync::historyChanged,&history,&HistoryModel::refreshFromSync);
+    QObject::connect(&cloudSync,&ICloudSync::wikiChanged,&localWiki,&LocalWiki::refreshFromSync);
+    if(!isolated && preferences.values().value("icloudSync").toBool())QTimer::singleShot(0,&cloudSync,[&cloudSync]{cloudSync.requestEnabled(true);});
 #endif
     QQmlApplicationEngine engine;
     engine.rootContext()->setContextProperty("systemUiFont",QFontDatabase::systemFont(QFontDatabase::GeneralFont));

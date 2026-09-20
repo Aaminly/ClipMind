@@ -1,11 +1,13 @@
 #import <AppKit/AppKit.h>
 #include <QApplication>
 #include <QtTest>
+#include <QProcess>
 #include "platform/MacSettings.h"
 #include "platform/DesktopBridge.h"
 #include "core/AppSettings.h"
 #include "core/HistoryModel.h"
 #include "core/AiClient.h"
+#include "core/ICloudSync.h"
 
 class MacSettingsTests : public QObject {
     Q_OBJECT
@@ -29,6 +31,15 @@ class MacSettingsTests : public QObject {
     void toggle(NSString* key,BOOL on) {((NSSwitch*)control(key)).state=on?NSControlStateValueOn:NSControlStateValueOff;send(key);}
     void dismissAlert(NSModalResponse response) {[window endSheet:window.attachedSheet returnCode:response];QCoreApplication::processEvents();}
 private slots:
+    void syncIsNativeAndDefaultsOff() {
+        QVERIFY(settings->values().contains("icloudSync"));
+        QVERIFY(!settings->values().value("icloudSync").toBool());
+        auto* item=control(@"icloudSync");QVERIFY([item isKindOfClass:NSSwitch.class]);QVERIFY(!item.enabled);
+        ICloudSync service(temp.path(),settings.get());panel->setSyncService(&service);QVERIFY(item.enabled);
+        QVERIFY(settings->setValue("icloudSync",true));toggle(@"icloudSync",NO);QVERIFY(!settings->values().value("icloudSync").toBool());
+        QCOMPARE(service.status()["phase"].toString(),QString("off"));QVERIFY(!service.status()["enabled"].toBool());
+        QVERIFY(!QFile::exists(temp.filePath("icloud-publications.json")));
+    }
     void init() {
         if(QGuiApplication::platformName()!="cocoa")QSKIP("Native AppKit test requires cocoa");
         settings=std::make_unique<AppSettings>(temp.filePath(QUuid::createUuid().toString()+".ini"));
@@ -75,6 +86,24 @@ private slots:
         QVERIFY([control(@"aiKey") isKindOfClass:NSSecureTextField.class]);
         QSignalSpy visible(panel.get(),&MacSettings::visibleChanged);[window performClose:nil];QTRY_VERIFY(!panel->visible());QVERIFY(visible.count()>0);
         panel->show();QTRY_VERIFY(panel->visible());QCOMPARE(panel->page(),3);
+    }
+    void syncControlAppearance() {
+        ICloudSync service(temp.path(),settings.get());panel->setSyncService(&service);
+        for(const auto& theme:{QString("dark"),QString("light")}){
+            QVERIFY(settings->setValue("theme",theme));panel->setPage(0);panel->refresh();[window layoutIfNeeded];
+            auto* item=(NSSwitch*)control(@"icloudSync");QVERIFY(item.enabled);QVERIFY(item.accessibilityLabel.length>0);
+            NSView* group=item;while(group && ![group isKindOfClass:NSBox.class])group=group.superview;QVERIFY(group);
+            [group scrollRectToVisible:group.bounds];QTest::qWait(50);
+            for(const auto& state:{QString("off"),QString("on"),QString("disabled")}){
+                item.state=state=="on"?NSControlStateValueOn:NSControlStateValueOff;item.enabled=state!="disabled";
+                if(state=="on")[window makeFirstResponder:item];QTest::qWait(40);
+                if(auto path=qEnvironmentVariable("CLIPBOARD_NATIVE_SETTINGS_CAPTURE");!path.isEmpty()){
+                    const auto screenshot=path+"-sync-"+theme+"-"+state+".png";
+                    QCOMPARE(QProcess::execute("/usr/sbin/screencapture",{"-x","-l",QString::number(window.windowNumber),screenshot}),0);
+                }
+            }
+            panel->refresh();QCOMPARE(item.state,NSControlStateValueOff);QVERIFY(item.enabled);
+        }
     }
     void settingsPersistAndPermissionCancellation() {
         toggle(@"soundEnabled",YES);QVERIFY(settings->values().value("soundEnabled").toBool());

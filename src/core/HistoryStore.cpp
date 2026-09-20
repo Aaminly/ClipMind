@@ -1,5 +1,6 @@
 #include "HistoryStore.h"
 #include "ClipboardFormats.h"
+#include "SyncJournal.h"
 #include <QBuffer>
 #include <QTransform>
 #include <QSqlQuery>
@@ -105,8 +106,22 @@ bool HistoryStore::remove(const QString& id) {
     return setDeleted({id},true);
 }
 int HistoryStore::expireBefore(qint64 timestamp) {
-    lastError.clear(); QSqlQuery q(db); q.prepare("DELETE FROM clips WHERE pinned=0 AND created<?"); q.addBindValue(timestamp);
-    if (!q.exec()) { lastError=q.lastError().text(); return -1; } return q.numRowsAffected();
+    lastError.clear();if(!db.transaction()){lastError=db.lastError().text();return -1;}
+    QSqlQuery q(db);
+    if(db.tables().contains("sync_evicted")) {
+        q.prepare("INSERT OR IGNORE INTO sync_evicted SELECT id FROM clips WHERE pinned=0 AND created<?");q.addBindValue(timestamp);
+        if(!q.exec()){lastError=q.lastError().text();db.rollback();return -1;}
+    }
+    if(!SyncJournal::mute(db,true)){lastError="无法暂停本机过期记录的同步";db.rollback();return -1;}
+    q.prepare("DELETE FROM clips WHERE pinned=0 AND created<?");q.addBindValue(timestamp);
+    if(!q.exec()){lastError=q.lastError().text();db.rollback();return -1;}
+    const int count=q.numRowsAffected();
+    if(!SyncJournal::mute(db,false) || !db.commit()){lastError=db.lastError().text();db.rollback();return -1;}return count;
+}
+int HistoryStore::clearUnpinned() {
+    lastError.clear();QSqlQuery q(db);
+    if(!q.exec("DELETE FROM clips WHERE pinned=0")){lastError=q.lastError().text();return -1;}
+    return q.numRowsAffected();
 }
 int HistoryStore::count() const {
     QSqlQuery q(db); if (!q.exec("SELECT count(*) FROM clips WHERE deleted=0")) { lastError=q.lastError().text(); return -1; }

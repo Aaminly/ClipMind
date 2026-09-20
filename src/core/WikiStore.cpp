@@ -131,8 +131,9 @@ bool WikiStore::savePage(QString id, QString title, QString body, QVariantList s
             {"hash",hash}});
     }
     if (!db.transaction()) return fail(db.lastError().text());
-    const auto old = page(id);
-    const int revision = old.value("revision",0).toInt()+1;
+    QSqlQuery next(db);next.prepare("SELECT coalesce(max(revision),0)+1 FROM wiki_revisions WHERE page_id=?");next.addBindValue(id);
+    if(!next.exec() || !next.next()){fail(next.lastError().text());db.rollback();return false;}
+    const int revision=next.value(0).toInt();
     const auto updated = QDateTime::currentDateTimeUtc().toString(Qt::ISODateWithMs);
     bool ok = run("INSERT INTO wiki_pages VALUES(?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET title=excluded.title,body=excluded.body,updated=excluded.updated,revision=excluded.revision",{id,title,body,updated,revision})
         && run("INSERT INTO wiki_revisions VALUES(?,?,?,?,?,?)",{id,revision,title,body,updated,json(snapshots)})

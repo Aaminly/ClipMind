@@ -12,6 +12,18 @@
 #include <QRegularExpression>
 #include <QTextDocumentFragment>
 #include "ClipboardFormats.h"
+void HistoryModel::refreshFromSync(const QStringList& ids,bool changedBoards) {
+    for(const auto& id:ids){
+        imageVersions[id]++;imageDimensions.remove(id);
+        for(int row=0;row<rows.size();++row)if(rows[row].id==id){emit dataChanged(index(row),index(row),{ImageVersion,ImageDimensions});break;}
+    }
+    if(changedBoards){
+        if(!activeBoard.isEmpty()){bool exists=false;for(const auto& board:store.boards())exists |= board.toMap().value("id").toString()==activeBoard;
+            if(!exists){activeBoard.clear();emit filterChanged();}}
+        emit boardsChanged();
+    }
+    refresh();emit queueChanged();
+}
 HistoryModel::HistoryModel(const QString& path, DesktopBridge* d, QObject* parent): QAbstractListModel(parent), store(path), desktop(d) {
     capturePool.setMaxThreadCount(1);
     recordingStack=store.stackRecording();
@@ -346,7 +358,7 @@ bool HistoryModel::shareItems(const QStringList& ids,QWindow* window,const QRect
 
 bool HistoryModel::clearHistory() {
     if(pendingWrites) {setStatus("正在保存剪贴板，请稍后再清理"); return false;}
-    const auto removed=store.expireBefore(std::numeric_limits<qint64>::max());
+    const auto removed=store.clearUnpinned();
     if(removed<0) {setStatus(store.error()); return false;}
     deletedIds.clear(); emit undoChanged(); emit queueChanged(); refresh(); setStatus(QString("已清理 %1 条历史记录，收藏内容已保留").arg(removed)); return true;
 }

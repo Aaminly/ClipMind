@@ -76,6 +76,7 @@ public:
     void setStatus(const QString& value);
     void applyPreferences(const QVariantMap& values);
     Q_INVOKABLE void refresh();
+    void refreshFromSync(const QStringList& ids,bool boardsChanged);
     bool moveToFront(const QString& id);
     Q_INVOKABLE QString kindAt(int index) const;
     Q_INVOKABLE QString idAt(int index) const;

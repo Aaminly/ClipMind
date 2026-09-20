@@ -40,6 +40,7 @@ public:
     Q_INVOKABLE void cancel();
     Q_INVOKABLE void discard();
     Q_INVOKABLE bool removePage(const QString& id);
+    void refreshFromSync(const QStringList& ids);
 signals:
     void changed(); void libraryChanged(); void draftChanged();
 private:
