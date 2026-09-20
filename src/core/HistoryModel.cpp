@@ -137,6 +137,7 @@ bool HistoryModel::copy(const QString& id,bool plain) {
     if(!desktop || pastePending) { setStatus("剪贴板不可用或正在粘贴"); return false; }
     auto c=store.get(id); if(c.id.isEmpty()) { setStatus(store.error().isEmpty()?"记录不存在":store.error()); return false; }
     if(!desktop->write(c,plain)) { setStatus(desktop->lastError()); return false; }
+    if(!moveToFront(id)) return false;
     setStatus(plain?"已复制纯文本":"已复制原始格式"); return true;
 }
 bool HistoryModel::beginPaste(const QString& id,bool plain,bool queued) {
@@ -156,7 +157,7 @@ bool HistoryModel::beginPasteClip(const Clip& clip,bool plain,const QString& que
     }); return true;
 }
 bool HistoryModel::paste(const QString& id,bool plain) {
-    if(destination=="clipboard") { const bool ok=copy(id,plain || plainByDefault); if(ok) {moveToFront(id); emit hideRequested();} return ok; }
+    if(destination=="clipboard") { const bool ok=copy(id,plain || plainByDefault); if(ok) emit hideRequested(); return ok; }
     return beginPaste(id,plain || plainByDefault,false);
 }
 void HistoryModel::applyPreferences(const QVariantMap& values) {

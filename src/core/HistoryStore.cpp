@@ -33,6 +33,7 @@ HistoryStore::HistoryStore(const QString& path,bool readOnly) {
     if(!columns.contains("board_id")) migration << "ALTER TABLE clips ADD COLUMN board_id TEXT NOT NULL DEFAULT ''";
     if(!columns.contains("deleted")) migration << "ALTER TABLE clips ADD COLUMN deleted INTEGER NOT NULL DEFAULT 0";
     migration << "DROP INDEX IF EXISTS clips_time" << "DROP INDEX IF EXISTS clips_pin_time"
+              << "CREATE INDEX IF NOT EXISTS clips_hash_time ON clips(hash,deleted,created)"
               << "CREATE TABLE IF NOT EXISTS boards(id TEXT PRIMARY KEY,name TEXT NOT NULL,color TEXT NOT NULL,position INTEGER NOT NULL)"
               << "CREATE TABLE IF NOT EXISTS stack(clip_id TEXT PRIMARY KEY REFERENCES clips(id) ON DELETE CASCADE,position INTEGER NOT NULL)"
               << "CREATE TABLE IF NOT EXISTS stack_state(id INTEGER PRIMARY KEY CHECK(id=1),enabled INTEGER NOT NULL)"
@@ -56,16 +57,17 @@ QString HistoryStore::save(Clip c,bool enqueue) {
         if(!enqueue) return true;
         q.prepare("INSERT OR IGNORE INTO stack VALUES(?,(SELECT coalesce(max(position),0)+1 FROM stack))"); q.addBindValue(id); return q.exec();
     };
-    if (!q.exec("SELECT id,hash FROM clips WHERE deleted=0 ORDER BY created DESC,rowid DESC LIMIT 1")) return fail();
-    if (q.next() && q.value(1).toByteArray() == hash) {
+    q.prepare("SELECT id FROM clips WHERE deleted=0 AND hash=? ORDER BY created DESC,rowid DESC LIMIT 1");
+    q.addBindValue(hash);
+    if (!q.exec()) return fail();
+    if (q.next()) {
         const auto id = q.value(0).toString(); q.finish();
-        q.prepare("UPDATE clips SET created=? WHERE id=?"); q.addBindValue(c.created); q.addBindValue(id);
-        if (!q.exec()) return fail();
+        if (!moveToFront(id)) { db.rollback(); return {}; }
         if(!addQueue(id)) return fail();
         if (!db.commit()) { lastError = db.lastError().text(); db.rollback(); return {}; } return id;
     }
     q.finish(); c.id = QUuid::createUuid().toString(QUuid::WithoutBraces);
-    q.prepare("INSERT INTO clips(id,title,text,source,source_id,kind,created,pinned,hash) VALUES(?,?,?,?,?,?,?,?,?)");
+    q.prepare("INSERT INTO clips(id,title,text,source,source_id,kind,created,pinned,hash) VALUES(?,?,?,?,?,?,max(?,coalesce((SELECT max(created)+1 FROM clips WHERE deleted=0),0)),?,?)");
     for (const auto& s : {c.id,c.title,c.text,c.source,c.sourceId,c.kind}) q.addBindValue(s.isNull() ? QString("") : s);
     q.addBindValue(c.created); q.addBindValue(c.pinned); q.addBindValue(hash);
     if (!q.exec()) return fail();
@@ -90,11 +92,15 @@ Clip HistoryStore::get(const QString& id) const {
 QVector<Clip> HistoryStore::search(const QString& query, bool pinnedOnly, int offset, int limit, const QString& boardId, const QString& kind) const {
     lastError.clear(); QVector<Clip> rows; QSqlQuery q(db);
     // ponytail: literal substring scan supports short Chinese; add trigram index when measured data exceeds budget.
-    q.prepare("SELECT id,title,substr(text,1,1200),source,source_id,kind,created,pinned,board_id FROM clips WHERE deleted=0 AND (?=0 OR pinned=1) AND (?='' OR board_id=?) AND (?='' OR kind=?) AND (?='' OR instr(lower(text || ' ' || title || ' ' || source),lower(?))>0) ORDER BY created DESC,rowid DESC LIMIT ? OFFSET ?");
-    q.addBindValue(pinnedOnly);
-    for(const auto& value:{boardId,boardId,kind,kind}) q.addBindValue(value.isNull()?QString(""):value);
-    q.addBindValue(query.isNull()?QString(""):query); q.addBindValue(query.isNull()?QString(""):query);
-    q.addBindValue(qBound(1,limit,500)); q.addBindValue(qMax(0,offset));
+    const QString matching="deleted=0 AND (:pins=0 OR pinned=1) AND (:board='' OR board_id=:board) AND (:kind='' OR kind=:kind) AND (:query='' OR instr(lower(text || ' ' || title || ' ' || source),lower(:query))>0)";
+    // Collapse legacy/imported duplicates within the current filter, retaining their stored IDs and references.
+    q.prepare("SELECT id,title,substr(text,1,1200),source,source_id,kind,created,pinned,board_id FROM clips c WHERE "+matching+
+              " AND id=(SELECT id FROM clips WHERE hash=c.hash AND "+matching+" ORDER BY created DESC,rowid DESC LIMIT 1) ORDER BY created DESC,rowid DESC LIMIT :limit OFFSET :offset");
+    q.bindValue(":pins",pinnedOnly);
+    q.bindValue(":board",boardId.isNull()?QString(""):boardId);
+    q.bindValue(":kind",kind.isNull()?QString(""):kind);
+    q.bindValue(":query",query.isNull()?QString(""):query);
+    q.bindValue(":limit",qBound(1,limit,500)); q.bindValue(":offset",qMax(0,offset));
     if (!q.exec()) { lastError=q.lastError().text(); return {}; }
     while (q.next()) rows.append(readClip(q)); return rows;
 }
@@ -124,7 +130,7 @@ int HistoryStore::clearUnpinned() {
     return q.numRowsAffected();
 }
 int HistoryStore::count() const {
-    QSqlQuery q(db); if (!q.exec("SELECT count(*) FROM clips WHERE deleted=0")) { lastError=q.lastError().text(); return -1; }
+    QSqlQuery q(db); if (!q.exec("SELECT count(DISTINCT hash) FROM clips WHERE deleted=0")) { lastError=q.lastError().text(); return -1; }
     return q.next()?q.value(0).toInt():0;
 }
 
