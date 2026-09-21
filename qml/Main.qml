@@ -281,7 +281,8 @@ ApplicationWindow {
             Keys.onSpacePressed: if(root.selectedId) root.previewItem()
             Keys.onDeletePressed: if(root.selectedId) history.removeItems(root.selectedItems())
             Keys.onPressed: function(event) {
-                if(event.key===Qt.Key_C && (event.modifiers & Qt.ControlModifier)) { history.copyItems(root.selectedItems()); event.accepted=true }
+                if(event.key===Qt.Key_Backspace) { if(root.selectedId) history.removeItems(root.selectedItems()); event.accepted=true }
+                else if(event.key===Qt.Key_C && (event.modifiers & Qt.ControlModifier)) { history.copyItems(root.selectedItems()); event.accepted=true }
                 else if(event.text && !(event.modifiers & (Qt.ControlModifier | Qt.AltModifier | Qt.MetaModifier))) { root.openSearch(); search.text+=event.text; event.accepted=true }
             }
             delegate: ClipCard {
@@ -317,8 +318,9 @@ ApplicationWindow {
     }
     Rectangle {
         id: toast; visible: false; anchors.horizontalCenter: parent.horizontalCenter; anchors.bottom: parent.bottom; anchors.bottomMargin: 18
-        width: Math.min(root.width-48,toastText.implicitWidth+28); height: toastText.implicitHeight+18; radius: 8; color: root.dark ? "#eeeeef" : "#303033"
-        Text { id: toastText; anchors.fill: parent; anchors.margins: 9; text: history.status; color: root.dark ? "#222224" : "#ffffff"; font.pixelSize: 12; wrapMode: Text.Wrap; horizontalAlignment: Text.AlignHCenter; textFormat: Text.PlainText }
+        width: Math.min(root.width-48,toastText.implicitWidth+28); height: toastText.implicitHeight+18; radius: 8; color: root.card
+        border.width: 1; border.color: root.dark ? "#24ffffff" : "#1a000000"
+        Text { id: toastText; anchors.fill: parent; anchors.margins: 9; text: history.status; color: root.ink; font.pixelSize: 12; wrapMode: Text.Wrap; horizontalAlignment: Text.AlignHCenter; textFormat: Text.PlainText }
         Timer { id: toastTimer; interval: 4500; onTriggered: toast.visible=false }
     }
     DropArea {

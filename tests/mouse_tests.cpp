@@ -82,6 +82,48 @@ private slots:
         QTRY_VERIFY(tile(2)); QTest::qWait(30);
     }
     void cleanup() {engine.reset();wiki.reset();ai.reset();settings.reset();history.reset();desktop.reset();}
+    void statusToastMatchesTheme() {
+        for(const auto& theme:{QString("dark"),QString("light")}) {
+            QVERIFY(settings->setValue("theme",theme));
+            QVERIFY(history->removeItems({history->idAt(0)}));
+            auto find=[&](auto&& self,QQuickItem* item)->QQuickItem* {
+                if(item->property("text").toString()==history->status()) return item;
+                for(auto* child:item->childItems()) if(auto* hit=self(self,child)) return hit;
+                return nullptr;
+            };
+            auto* text=find(find,window->contentItem());QVERIFY(text);
+            auto* toast=text->parentItem();QVERIFY(toast->isVisible());
+            const auto background=toast->property("color").value<QColor>();
+            const auto foreground=text->property("color").value<QColor>();
+            QVERIFY(theme=="dark" ? background.lightnessF()<0.25 : background.lightnessF()>0.85);
+            QVERIFY(theme=="dark" ? foreground.lightnessF()>0.85 : foreground.lightnessF()<0.25);
+            if(auto path=qEnvironmentVariable("CLIPMIND_TOAST_CAPTURE");!path.isEmpty()) {
+                QTest::qWait(50);
+                QVERIFY(window->grabWindow().save(path+"-"+theme+".png"));
+            }
+        }
+    }
+    void deleteKeysRemoveSelectedCardButPreserveSearchEditing() {
+        for(auto key:{Qt::Key_Backspace,Qt::Key_Delete}) {
+            const auto id=history->idAt(1);
+            const int total=history->total();
+            QTest::mouseClick(window,Qt::LeftButton,Qt::NoModifier,body(1));
+            QTest::keyClick(window,key);
+            QCOMPARE(history->total(),total-1);
+            QVERIFY(history->idAt(1)!=id);
+            QVERIFY(history->canUndo());
+            history->undoDelete();
+            QCOMPARE(history->total(),total);
+        }
+        auto* search=window->findChild<QQuickItem*>("searchField");QVERIFY(search);
+        search->setProperty("text","abc");search->forceActiveFocus();
+        search->setProperty("cursorPosition",3);
+        const int total=history->total();
+        QTest::keyClick(window,Qt::Key_Backspace);
+        QCOMPARE(search->property("text").toString(),QString("ab"));
+        QCOMPARE(history->total(),total);
+        QVERIFY(!history->canUndo());
+    }
     void spaceReopensPreviewImmediatelyAfterSelectingCard() {
         if(QGuiApplication::platformName()!="cocoa") QSKIP("Requires native macOS preview");
         auto previousHistory=std::move(history);
