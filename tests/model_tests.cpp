@@ -22,6 +22,9 @@ private slots:
     QCOMPARE(model.rowCount(),2);QCOMPARE(model.idAt(0),exact);QCOMPARE(model.idAt(1),related);
     QCOMPARE(reset.count(),0);QVERIFY(selected.isValid());QCOMPARE(selected.row(),0);
     QCOMPARE(model.selectedClip({related}).parts,payload);
+    QSignalSpy changed(&model,&HistoryModel::contentsChanged);
+    model.refreshFromSync({related},false);
+    QCOMPARE(changed.count(),1);QCOMPARE(model.rowCount(),1);QCOMPARE(model.idAt(0),exact);
     model.setQuery("别的问题");
     QVERIFY(QMetaObject::invokeMethod(&model,"appendSemanticResults",Q_ARG(QString,QString("登录失败")),Q_ARG(QString,QString()),Q_ARG(QString,QString()),Q_ARG(bool,false),Q_ARG(QVariantList,hits)));
     QCOMPARE(model.rowCount(),0);
@@ -70,6 +73,17 @@ private slots:
     QCOMPARE(model.selectedClip({id}).parts,payload);QVERIFY(!model.moveToFront("missing"));
  }
 
+ void copyingAnOlderItemMovesItsOriginalRow() {
+    DesktopBridge desktop; HistoryModel model(":memory:",&desktop);
+    QVERIFY(model.createText("older")); const auto id=model.idAt(0);
+    QVERIFY(model.createText("newer")); const auto newer=model.idAt(0);
+    QPersistentModelIndex original(model.index(1)); QSignalSpy reset(&model,&QAbstractItemModel::modelReset);
+    QVERIFY(model.copyItems({id})); QCOMPARE(model.idAt(0),id); QCOMPARE(model.rowCount(),2);
+    QVERIFY(original.isValid()); QCOMPARE(original.row(),0); QCOMPARE(reset.count(),0);
+    QVERIFY(model.copy(newer,true)); QCOMPARE(model.idAt(0),newer); QCOMPARE(model.rowCount(),2);
+    QVERIFY(!model.copy("missing")); QCOMPARE(model.idAt(0),newer);
+ }
+
  void refreshingAndCapturingKeepExistingRowsAlive() {
     QTemporaryDir dir;
     for(const auto& path:{QString(":memory:"),dir.filePath("stable.sqlite")}) {
@@ -85,6 +99,7 @@ private slots:
         const auto original=model.selectedClip({id.toString()}); model.capture(original);
         QTRY_VERIFY(!model.loading() && model.pendingCaptures()==0);
         QCOMPARE(reset.count(),0);QCOMPARE(first.data(HistoryModel::Id),id);
+        QCOMPARE(model.rowCount(),2); QCOMPARE(model.idAt(0),id.toString()); QCOMPARE(first.row(),0);
     }
  }
 

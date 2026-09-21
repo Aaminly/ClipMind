@@ -25,6 +25,7 @@ public:
     bool setDeleted(const QStringList& ids,bool deleted);
     bool reorderBoards(const QStringList& ids);
     int expireBefore(qint64 timestamp);
+    int clearUnpinned();
     int count() const;
     QVariantList boards() const;
     QString createBoard(const QString& name, const QString& color);

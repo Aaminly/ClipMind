@@ -13,6 +13,9 @@ cmake -S "$project_dir" -B "$build_dir" -G Ninja -DCMAKE_BUILD_TYPE=Release \
     -DQT_ADDITIONAL_PACKAGES_PREFIX_PATH="$qt_root"
 cmake --build "$build_dir" --parallel 4
 ctest --test-dir "$build_dir" --output-on-failure
+mkdir -p "$project_dir/dist"
+rm -rf "$project_dir/dist/ClipMind.app"
+ditto "$build_dir/ClipMind.app" "$project_dir/dist/ClipMind.app"
 # Remove weights left by older builds; model manifests/licenses are embedded resources.
 rm -rf "$project_dir/dist/ClipMind.app/Contents/Resources/models"
 qt_library_dir=$("$qt_root/bin/qtpaths" --query QT_INSTALL_LIBS)

@@ -10,6 +10,7 @@
 #include <QQuickItem>
 #include <QQuickStyle>
 #include <QStyleHints>
+#include <QScreen>
 #include <QWheelEvent>
 #include <QMimeData>
 #include <QQuickImageProvider>
@@ -159,6 +160,101 @@ private slots:
         QTRY_VERIFY(tile(2)); QTest::qWait(30);
     }
     void cleanup() {engine.reset();intelligence.reset();wiki.reset();localModels.reset();ai.reset();settings.reset();history.reset();desktop.reset();}
+    void spaceReopensPreviewImmediatelyAfterSelectingCard() {
+        if(QGuiApplication::platformName()!="cocoa") QSKIP("Requires native macOS preview");
+        auto previousHistory=std::move(history);
+        history=std::make_unique<HistoryModel>(":memory:",desktop.get());
+        for(int i=0;i<3;i++) QVERIFY(history->createText(QString("Preview record %1").arg(i)));
+        engine->rootContext()->setContextProperty("history",history.get());
+        QTRY_VERIFY(tile(2));
+        for(const auto& theme:{QString("dark"),QString("light")}) {
+            QVERIFY(settings->setValue("theme",theme));
+            QTest::mouseClick(window,Qt::LeftButton,Qt::NoModifier,body(0));
+            QTest::keyClick(window,Qt::Key_Space);
+            QTRY_VERIFY(desktop->previewVisible());
+            QTest::qWait(300);
+            for(int index:{1,2,0}) {
+                desktop->pointerPressed(window->mapToGlobal(body(index)));
+                QTest::mouseClick(window,Qt::LeftButton,Qt::NoModifier,body(index));
+                QCOMPARE(list->property("currentIndex").toInt(),index);
+                QTest::keyClick(window,Qt::Key_Space);
+                QTest::qWait(300);
+                QVERIFY(desktop->previewVisible());
+                QVERIFY(window->property("previewOpened").toBool());
+            }
+            desktop->closePreview();
+            QTRY_VERIFY(!desktop->previewVisible());
+        }
+    }
+    void changingSelectionClosesPreview() {
+        if(QGuiApplication::platformName()!="cocoa") QSKIP("Requires native macOS preview");
+        auto previousHistory=std::move(history);
+        history=std::make_unique<HistoryModel>(":memory:",desktop.get());
+        for(int i=0;i<3;i++) QVERIFY(history->createText(QString("Preview record %1").arg(i)));
+        engine->rootContext()->setContextProperty("history",history.get());
+        QTRY_VERIFY(tile(2));
+        for(const auto& theme:{QString("dark"),QString("light")}) {
+            QVERIFY(settings->setValue("theme",theme));
+            QTest::mouseClick(window,Qt::LeftButton,Qt::NoModifier,body(1));
+            for(bool native:{false,true}) for(int direction:{-1,1}) {
+                QTest::keyClick(window,Qt::Key_Space);
+                QVERIFY(desktop->previewVisible());
+                const int expected=list->property("currentIndex").toInt()+direction;
+                if(native) desktop->previewNavigate(direction);
+                else QTest::keyClick(window,direction<0?Qt::Key_Left:Qt::Key_Right);
+                QCOMPARE(list->property("currentIndex").toInt(),expected);
+                QVERIFY(!desktop->previewVisible());
+                QVERIFY(!window->property("previewOpened").toBool());
+                QTest::keyClick(window,Qt::Key_Space);
+                QTest::qWait(300);
+                QVERIFY(desktop->previewVisible());
+                desktop->closePreview();
+            }
+        }
+    }
+    void clickingOutsideClosesSpacePreview() {
+        if(QGuiApplication::platformName()!="cocoa") QSKIP("Requires native macOS preview");
+        auto previousHistory=std::move(history);
+        history=std::make_unique<HistoryModel>(":memory:",desktop.get());
+        for(int i=0;i<3;i++) QVERIFY(history->createText(QString("Preview record %1").arg(i)));
+        engine->rootContext()->setContextProperty("history",history.get());
+        QTRY_VERIFY(tile(2));
+        for(const auto& theme:{QString("dark"),QString("light")}) {
+            QVERIFY(settings->setValue("theme",theme));
+            QTest::mouseClick(window,Qt::LeftButton,Qt::NoModifier,body(0));
+            QTest::keyClick(window,Qt::Key_Space);
+            QTRY_VERIFY(desktop->previewVisible());
+            QVERIFY(window->property("previewOpened").toBool());
+            QTest::keyClick(window,Qt::Key_Right);
+            QTRY_COMPARE(list->property("currentIndex").toInt(),1);
+            QVERIFY(!desktop->previewVisible());
+            QTest::keyClick(window,Qt::Key_Space);
+            QCoreApplication::processEvents();
+            QVERIFY(desktop->previewVisible());
+            // Exercise the native pointer signal followed by Qt delivery of the same click.
+            for(const auto point:{body(2),body(2),QPoint(400,30),QPoint(4,320)}) {
+                desktop->pointerPressed(window->mapToGlobal(point));
+                QTest::mouseClick(window,Qt::LeftButton,Qt::NoModifier,point);
+                QTRY_VERIFY(!desktop->previewVisible());
+                QVERIFY(!window->property("previewOpened").toBool());
+                QVERIFY(window->isVisible());
+                list->forceActiveFocus();
+                QTest::keyClick(window,Qt::Key_Space);
+                QTRY_VERIFY(desktop->previewVisible());
+            }
+            QCOMPARE(list->property("currentIndex").toInt(),2);
+            // A queued keyboard update must not reopen a dismissed preview.
+            desktop->previewNavigate(-1);
+            desktop->pointerPressed(window->mapToGlobal(QPoint(4,320)));
+            QTRY_VERIFY(!desktop->previewVisible());
+            QTest::qWait(100);
+            QVERIFY(!desktop->previewVisible());
+            QTest::keyClick(window,Qt::Key_Space);
+            QTRY_VERIFY(desktop->previewVisible());
+            QTest::keyClick(window,Qt::Key_Space);
+            QTRY_VERIFY(!desktop->previewVisible());
+        }
+    }
     void wikiCollectEditAndSaveInBothThemes() {
         const auto id=history->idAt(0),original=history->fullText(id);
         QVERIFY(QMetaObject::invokeMethod(window,"openWiki",Q_ARG(QVariant,QVariant(QStringList{id}))));
@@ -414,11 +510,18 @@ private slots:
     }
     void panelLeavesNativeGlassVisibleInBothThemes() {
         QVERIFY(!window->property("background").value<QObject*>());
+        window->setProperty("nativeGlass",true);
         for(const auto& theme:{QString("dark"),QString("light")}) {
             QVERIFY(settings->setValue("theme",theme));
             const auto surface=window->property("surface").value<QColor>();
             QVERIFY(surface.alphaF()>=0 && surface.alphaF()<0.2);
             QCOMPARE(window->height(),324);
+            if(QGuiApplication::platformName()=="cocoa") {
+                QTest::qWait(30);
+                const auto image=window->grabWindow();QVERIFY(!image.isNull());
+                const auto dpr=image.devicePixelRatio();
+                QCOMPARE(image.pixelColor(qRound(4*dpr),qRound(100*dpr)).alpha(),0);
+            }
         }
     }
     void panelMotionCanReverseWithoutHidingReopenedPanel() {
@@ -430,6 +533,52 @@ private slots:
         QVERIFY(QMetaObject::invokeMethod(window,"presentPanel",Q_ARG(QVariant,100)));
         QTRY_COMPARE(window->y(),100); QTest::qWait(220); QVERIFY(window->isVisible());
         QVERIFY(QMetaObject::invokeMethod(window,"dismissPanel")); QTRY_VERIFY(!window->isVisible());
+    }
+    void rapidPanelTogglesAtScreenBottomRemainResponsive_data() {
+        QTest::addColumn<int>("screenIndex");
+        for(int i=0;i<QGuiApplication::screens().size();i++)
+            QTest::newRow(qPrintable(QString("screen-%1").arg(i)))<<i;
+    }
+    void rapidPanelTogglesAtScreenBottomRemainResponsive() {
+        QFETCH(int,screenIndex);
+        window->setScreen(QGuiApplication::screens().at(screenIndex));
+        const auto area=window->screen()->geometry();
+        const int restY=area.y()+area.height()-window->height();
+        window->setWidth(area.width());window->setX(area.x());window->hide();
+        connect(desktop.get(),&DesktopBridge::activated,window,[this,restY] {
+            QMetaObject::invokeMethod(window,"presentPanel",Q_ARG(QVariant,restY));
+            DesktopBridge::applyMaterial(window);window->raise();window->requestActivate();
+        });
+        connect(qGuiApp,&QGuiApplication::applicationStateChanged,window,[this](Qt::ApplicationState state) {
+            QMetaObject::invokeMethod(window,"handleApplicationState",Q_ARG(QVariant,int(state)));
+            if(state==Qt::ApplicationActive && !window->isVisible()) desktop->requestShow();
+        });
+        QSignalSpy shows(desktop.get(),&DesktopBridge::activated);
+        QElapsedTimer heartbeatClock;heartbeatClock.start();
+        qint64 longestPause=0;
+        QTimer heartbeat;
+        connect(&heartbeat,&QTimer::timeout,window,[&] {longestPause=qMax(longestPause,heartbeatClock.restart());});
+        heartbeat.start(10);
+        for(int interval:{0,1,10,40,80}) {
+            shows.clear();
+            QEventLoop events;
+            QTimer keys;
+            int press=0;
+            connect(&keys,&QTimer::timeout,&events,[&] {
+                desktop->togglePanel(window);
+                if(++press==20) {keys.stop();QTimer::singleShot(1000,&events,&QEventLoop::quit);}
+            });
+            keys.start(interval);events.exec();
+            QCOMPARE(shows.count(),1); // Reversals must not repeat full presentation and activation.
+            QVERIFY2(!window->isVisible(),qPrintable(QString("interval=%1 y=%2 closing=%3").arg(interval).arg(window->y()).arg(window->property("panelClosing").toBool())));
+            desktop->togglePanel(window);
+            QTRY_COMPARE_WITH_TIMEOUT(window->y(),restY,2000);
+            QVERIFY(window->isVisible());
+            desktop->togglePanel(window);
+            QTRY_VERIFY_WITH_TIMEOUT(!window->isVisible(),2000);
+        }
+        qInfo()<<"Longest main-thread pause:"<<longestPause<<"ms";
+        QVERIFY2(longestPause<250,qPrintable(QString("Main thread stalled for %1 ms").arg(longestPause)));
     }
     void cardDividersSplitTheGapAndContentInsetsMatch() {
         auto* first=tile(0);auto* second=tile(1);QVERIFY(first);QVERIFY(second);
@@ -588,11 +737,12 @@ private slots:
         auto* first=named("boardTab_"+a);
         auto* second=named("boardTab_"+b);
         QVERIFY(first); QVERIFY(second);
-        const QPoint from=first->mapToScene(QPointF(first->width()/2,first->height()/2)).toPoint(), to=second->mapToScene(QPointF(second->width()/2,second->height()/2)).toPoint();
+        // Cross the midpoint rather than rounding a fractional center back before it.
+        const QPoint from=first->mapToScene(QPointF(first->width()/2,first->height()/2)).toPoint(), to=second->mapToScene(QPointF(second->width()/2+2,second->height()/2)).toPoint();
         QTest::mousePress(window,Qt::LeftButton,Qt::NoModifier,from);
         QTest::mouseMove(window,to,30);
-        QVERIFY(first->property("dragShift").toDouble()>0);
-        QVERIFY(second->property("dragShift").toDouble()<0);
+        QTRY_VERIFY(first->property("dragShift").toDouble()>0);
+        QTRY_VERIFY(second->property("dragShift").toDouble()<0);
         QTest::mouseRelease(window,Qt::LeftButton,Qt::NoModifier,to);
         QTRY_COMPARE(history->boards().first().toMap().value("id").toString(),b);
         QCOMPARE(history->boardId(),QString());
@@ -619,6 +769,61 @@ private slots:
         QDropEvent drop(pos,Qt::CopyAction,&mime,Qt::LeftButton,Qt::NoModifier); QCoreApplication::sendEvent(window,&drop); QCoreApplication::processEvents();
         history->setBoardId(board); QCOMPARE(history->rowCount(),1); QCOMPARE(history->fullText(history->idAt(0)),QString("external board drop"));
     }
+    void clipboardHistoryIconMatchesReferenceSize() {
+        if(QGuiApplication::platformName()=="offscreen") QSKIP("Requires native rendering");
+        QVERIFY(settings->setValue("theme","dark"));
+        QTest::qWait(80);
+        auto* icon=named("clipboardHistoryIcon"); QVERIFY(icon);
+        const auto image=window->grabWindow(); const auto dpr=image.devicePixelRatio();
+        const auto origin=icon->mapToScene({})*dpr;
+        const auto crop=image.copy(QRect(qRound(origin.x()),qRound(origin.y()),qRound(icon->width()*dpr),qRound(icon->height()*dpr)));
+        QRect ink;
+        for(int y=0;y<crop.height();++y) for(int x=0;x<crop.width();++x)
+            if(crop.pixelColor(x,y).alpha()>128) ink=ink.united(QRect(x,y,1,1));
+        // The supplied 2x Paste reference has 28 x 26 visible icon pixels.
+        QVERIFY2(qAbs(ink.width()/dpr-14)<=0.5 && qAbs(ink.height()/dpr-13)<=0.5,
+                 qPrintable(QString("Visible icon: %1 x %2 logical pixels").arg(ink.width()/dpr).arg(ink.height()/dpr)));
+    }
+    void toolbarHoverProvidesFeedbackWithoutChangingSelection() {
+        const auto board=history->createBoard("Project Data","#28cd41");
+        QTRY_VERIFY(named("boardTab_"+board));
+        for(const auto& theme:{QString("dark"),QString("light")}) {
+            QVERIFY(settings->setValue("theme",theme));
+            for(const auto& name:{QString("clipboardTab"),"boardTab_"+board,QString("addBoardButton"),QString("moreButton"),QString("searchField")}) {
+                history->setBoardId(name=="clipboardTab" ? board : QString());
+                auto* item=named(name); QVERIFY(item);
+                auto* background=item->property("background").value<QQuickItem*>(); QVERIFY(background);
+                const auto selected=history->boardId();
+                QTest::mouseMove(window,QPoint(15,55)); QTest::qWait(120);
+                const auto geometry=QRectF(item->mapToScene({}),item->size());
+                const auto normal=background->property("color").value<QColor>();
+                const auto before=window->grabWindow();
+                const auto capture=[&](const QString& state) {
+                    const auto path=qEnvironmentVariable("CLIPBOARD_TOOLBAR_HOVER_CAPTURE");
+                    if(path.isEmpty()) return;
+                    const auto image=window->grabWindow();
+                    const auto dpr=image.devicePixelRatio();
+                    QVERIFY(image.copy(0,0,image.width(),qRound(60*dpr)).save(path+"-"+theme+"-"+(name.startsWith("boardTab_")?"board":name)+"-"+state+".png"));
+                };
+                capture("normal");
+                QTest::mouseMove(window,geometry.center().toPoint());
+                QTest::qWait(120);
+                const auto hover=background->property("color").value<QColor>();
+                QVERIFY2(background->isVisible() && hover!=normal,qPrintable(theme+" "+name+" has no hover feedback"));
+                if(QGuiApplication::platformName()!="offscreen") {
+                    const auto after=window->grabWindow();
+                    const auto dpr=after.devicePixelRatio();
+                    const QRect pixels(qRound(geometry.x()*dpr),qRound(geometry.y()*dpr),qRound(geometry.width()*dpr),qRound(geometry.height()*dpr));
+                    QVERIFY2(before.copy(pixels)!=after.copy(pixels),qPrintable(theme+" "+name+" hover does not change rendered pixels"));
+                }
+                QCOMPARE(history->boardId(),selected);
+                QCOMPARE(QRectF(item->mapToScene({}),item->size()),geometry);
+                capture("hover");
+                QTest::mouseMove(window,QPoint(15,55)); QTest::qWait(120);
+                QCOMPARE(background->property("color").value<QColor>(),normal);
+            }
+        }
+    }
     void boardTabsSwitchContentAndKeepSelectionOnReopen() {
         auto* clipboard=named("clipboardTab"); QVERIFY(clipboard);
         QVERIFY(clipboard->property("checked").toBool());
@@ -642,6 +847,24 @@ private slots:
                 QVERIFY(settings->setValue("theme",theme)); QTest::qWait(50);
                 QVERIFY(window->grabWindow().save(target+"-"+theme+".png"));
             }
+        }
+    }
+    void newBoardNameFitsWhileSelected() {
+        auto* add=named("addBoardButton"); QVERIFY(add);
+        QTest::mouseClick(window,Qt::LeftButton,Qt::NoModifier,add->mapToScene(QPointF(add->width()/2,add->height()/2)).toPoint());
+        const auto id=history->boards().first().toMap().value("id").toString();
+        auto* name=named("boardName_"+id); QVERIFY(name);
+        QTRY_VERIFY(name->hasActiveFocus());
+        for(const auto& theme:{QString("dark"),QString("light")}) {
+            QVERIFY(settings->setValue("theme",theme)); QTest::qWait(80);
+            QCOMPARE(name->property("selectedText").toString(),QString("未命名"));
+            QQmlExpression first(engine->rootContext(),name,"positionToRectangle(0)");
+            QQmlExpression last(engine->rootContext(),name,"positionToRectangle(text.length)");
+            const auto start=first.evaluate().toRectF(),end=last.evaluate().toRectF();
+            if(auto path=qEnvironmentVariable("CLIPBOARD_BOARD_EDIT_CAPTURE");!path.isEmpty()) QVERIFY(window->grabWindow().save(path+"-"+theme+".png"));
+            QVERIFY2(start.left()>=0,"The selected name is scrolled under the left clip edge");
+            QVERIFY2(end.right()<=name->width(),"The full name and its caret must fit inside the editor");
+            QVERIFY(start.top()>=0 && start.bottom()<=name->height());
         }
     }
     void boardEditingEndsLikePaste_data() {
@@ -991,6 +1214,7 @@ private slots:
     }
 };
 int main(int argc,char** argv) {
+ DesktopBridge::configureRendering();
 #ifdef Q_OS_MACOS
 QQuickStyle::setStyle("macOS");
 #else

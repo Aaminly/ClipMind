@@ -1,0 +1,167 @@
+[
+  {
+    "file": "licenses/libb2/COPYING",
+    "source": "/opt/homebrew/Cellar/libb2/0.98.1/COPYING",
+    "sha256": "6a1ee543e5282cd9061881edf462e6fdab181f328da71fc2c9a6950a80e94d01"
+  },
+  {
+    "file": "licenses/brotli/LICENSE",
+    "source": "/opt/homebrew/Cellar/brotli/1.1.0/LICENSE",
+    "sha256": "3d180008e36922a4e8daec11c34c7af264fed5962d07924aea928c38e8663c94"
+  },
+  {
+    "file": "licenses/openssl@3/LICENSE.txt",
+    "source": "/opt/homebrew/Cellar/openssl@3/3.6.4/LICENSE.txt",
+    "sha256": "7d5450cb2d142651b8afa315b5f238efc805dad827d91ba367d8516bc9d49e7a"
+  },
+  {
+    "file": "licenses/dbus/COPYING",
+    "source": "/opt/homebrew/Cellar/dbus/1.16.2_1/COPYING",
+    "sha256": "150e5d08e1cb5e62b65967d7931acad2c42d98ec1bbb584bebb01921cbc853c2"
+  },
+  {
+    "file": "licenses/double-conversion/COPYING",
+    "source": "/opt/homebrew/Cellar/double-conversion/3.4.0/COPYING",
+    "sha256": "4af93c12062c58058378de2397dc1c92bbff9ddfb1d583a01c84127557ce97ca"
+  },
+  {
+    "file": "licenses/double-conversion/LICENSE",
+    "source": "/opt/homebrew/Cellar/double-conversion/3.4.0/LICENSE",
+    "sha256": "4af93c12062c58058378de2397dc1c92bbff9ddfb1d583a01c84127557ce97ca"
+  },
+  {
+    "file": "licenses/freetype/LICENSE.TXT",
+    "source": "/opt/homebrew/Cellar/freetype/2.14.3/LICENSE.TXT",
+    "sha256": "bd36c8b474855fa294c2ec5c184544478ef3720aad37d65a6296a4f264fd2d3b"
+  },
+  {
+    "file": "licenses/graphite2/COPYING",
+    "source": "/opt/homebrew/Cellar/graphite2/1.3.15/COPYING",
+    "sha256": "2c272829ff23f182c8bf7ea12fedea69b0ae148663123ed5240c117cb129c9c1"
+  },
+  {
+    "file": "licenses/graphite2/LICENSE",
+    "source": "/opt/homebrew/Cellar/graphite2/1.3.15/LICENSE",
+    "sha256": "cab46cd45adbfea4b1d0f14b033c70062c73074fa0b56532c2f351576ddf455e"
+  },
+  {
+    "file": "licenses/harfbuzz/COPYING",
+    "source": "/opt/homebrew/Cellar/harfbuzz/14.4.0/COPYING",
+    "sha256": "ba8f810f2455c2f08e2d56bb49b72f37fcf68f1f4fade38977cfd7372050ad64"
+  },
+  {
+    "file": "licenses/icu4c@78/LICENSE",
+    "source": "/opt/homebrew/Cellar/icu4c@78/78.3/LICENSE",
+    "sha256": "e55522d81edc687a341a4411e0776e54ca654e90147f354a90458aaced4116af"
+  },
+  {
+    "file": "licenses/icu4c@78/license.html",
+    "source": "/opt/homebrew/Cellar/icu4c@78/78.3/license.html",
+    "sha256": "c62d7697c03979f5056d28b338fafc7a1152820f7b379adf4a9d88cd37160f96"
+  },
+  {
+    "file": "licenses/gettext/COPYING",
+    "source": "/opt/homebrew/Cellar/gettext/1.0/COPYING",
+    "sha256": "e79e9c8a0c85d735ff98185918ec94ed7d175efc377012787aebcf3b80f0d90b"
+  },
+  {
+    "file": "licenses/jasper/LICENSE.txt",
+    "source": "/opt/homebrew/Cellar/jasper/4.2.9/LICENSE.txt",
+    "sha256": "4ad1bb42aff888c4403d792e6e2c5f1716d6c279fea70b296333c9d577d30b81"
+  },
+  {
+    "file": "licenses/jpeg-turbo/LICENSE.md",
+    "source": "/opt/homebrew/Cellar/jpeg-turbo/3.2.0/LICENSE.md",
+    "sha256": "ba6bceebcba0fdd35488477c2cca8c4632ce82c74dbfbc87d886ce6fc4433579"
+  },
+  {
+    "file": "licenses/little-cms2/LICENSE",
+    "source": "/opt/homebrew/Cellar/little-cms2/2.19.1/LICENSE",
+    "sha256": "6dbd60437f8ef91d8de1f08ad75882547fd4931bfcc3566a0735f28db1484d31"
+  },
+  {
+    "file": "licenses/xz/COPYING",
+    "source": "/opt/homebrew/Cellar/xz/5.6.3/COPYING",
+    "sha256": "ee3b35b82f7bb0ba5fd9f13ca34ebbe757a59c05bfde5ab9d50ff4188ed33396"
+  },
+  {
+    "file": "licenses/xz/COPYING.0BSD",
+    "source": "/opt/homebrew/Cellar/xz/5.6.3/COPYING.0BSD",
+    "sha256": "0b01625d853911cd0e2e088dcfb743261034a091bb379246cb25a14cc4c74bf1"
+  },
+  {
+    "file": "licenses/xz/COPYING.GPLv2",
+    "source": "/opt/homebrew/Cellar/xz/5.6.3/COPYING.GPLv2",
+    "sha256": "8177f97513213526df2cf6184d8ff986c675afb514d4e68a404010521b880643"
+  },
+  {
+    "file": "licenses/xz/COPYING.GPLv3",
+    "source": "/opt/homebrew/Cellar/xz/5.6.3/COPYING.GPLv3",
+    "sha256": "3972dc9744f6499f0f9b2dbf76696f2ae7ad8af9b23dde66d6af86c9dfb36986"
+  },
+  {
+    "file": "licenses/xz/COPYING.LGPLv2.1",
+    "source": "/opt/homebrew/Cellar/xz/5.6.3/COPYING.LGPLv2.1",
+    "sha256": "dc626520dcd53a22f727af3ee42c770e56c97a64fe3adb063799d8ab032fe551"
+  },
+  {
+    "file": "licenses/md4c/LICENSE.md",
+    "source": "/opt/homebrew/Cellar/md4c/0.5.3/LICENSE.md",
+    "sha256": "d30937367d5413e7eaa218b1640b8946ff76fd34d97152f6979fd96169d5d0fc"
+  },
+  {
+    "file": "licenses/libmng/LICENSE",
+    "source": "/opt/homebrew/Cellar/libmng/2.0.3_1/LICENSE",
+    "sha256": "ba280734838eb3f22a85b92a7e62de357d4d4c325029dce723b0cb125c417c35"
+  },
+  {
+    "file": "licenses/pcre2/COPYING",
+    "source": "/opt/homebrew/Cellar/pcre2/10.48/COPYING",
+    "sha256": "99272c55f3dcfa07a8a7e15a5c1a33096e4727de74241d65fa049fccfdd59507"
+  },
+  {
+    "file": "licenses/pcre2/LICENCE.md",
+    "source": "/opt/homebrew/Cellar/pcre2/10.48/LICENCE.md",
+    "sha256": "197d8a73ffee0d6b09adba2f9c677b5f5aede24edf89258a68e48248d010d811"
+  },
+  {
+    "file": "licenses/libpng/LICENSE",
+    "source": "/opt/homebrew/Cellar/libpng/1.6.58/LICENSE",
+    "sha256": "bdb0a645ea18c60507d0368379b1ac5474b92255fcc2d115e07486a7672ba526"
+  },
+  {
+    "file": "licenses/webp/COPYING",
+    "source": "/opt/homebrew/Cellar/webp/1.6.0/COPYING",
+    "sha256": "5aec868f669e384a22372a4e8a1a6cd7d44c64cd451f960ca69cc170d1e13acf"
+  },
+  {
+    "file": "licenses/libtiff/LICENSE.md",
+    "source": "/opt/homebrew/Cellar/libtiff/4.7.2/LICENSE.md",
+    "sha256": "0e27c2382d7b8147972bbb746e04059a1152c8d0fda9d03ef1399d1a433c4ade"
+  },
+  {
+    "file": "licenses/zstd/COPYING",
+    "source": "/opt/homebrew/Cellar/zstd/1.5.7_1/COPYING",
+    "sha256": "f9c375a1be4a41f7b70301dd83c91cb89e41567478859b77eef375a52d782505"
+  },
+  {
+    "file": "licenses/zstd/LICENSE",
+    "source": "/opt/homebrew/Cellar/zstd/1.5.7_1/LICENSE",
+    "sha256": "7055266497633c9025b777c78eb7235af13922117480ed5c674677adc381c9d8"
+  },
+  {
+    "file": "licenses/LGPL-3.0-only.txt",
+    "source": "https://raw.githubusercontent.com/qt/qtbase/v6.11.2/LICENSES/LGPL-3.0-only.txt",
+    "sha256": "da7eabb7bafdf7d3ae5e9f223aa5bdc1eece45ac569dc21b3b037520b4464768"
+  },
+  {
+    "file": "licenses/GPL-3.0-only.txt",
+    "source": "https://raw.githubusercontent.com/qt/qtbase/v6.11.2/LICENSES/GPL-3.0-only.txt",
+    "sha256": "8ceb4b9ee5adedde47b31e975c1d90c73ad27b6b165a1dcd80c7c545eb65b903"
+  },
+  {
+    "file": "licenses/glib/LGPL-2.1-or-later.txt",
+    "source": "/opt/homebrew/Cellar/glib/2.88.3/LGPL-2.1-or-later.txt",
+    "sha256": "fa6f36630bb1e0c571d34b2bbdf188d08495c9dbf58f28cac112f303fc1f58fb"
+  }
+]

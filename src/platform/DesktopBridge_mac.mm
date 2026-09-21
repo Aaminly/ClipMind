@@ -10,6 +10,7 @@
 #include <QBuffer>
 #import <Vision/Vision.h>
 #import <AppKit/AppKit.h>
+#import <QuartzCore/QuartzCore.h>
 #import <ServiceManagement/ServiceManagement.h>
 #import <Carbon/Carbon.h>
 #import <ApplicationServices/ApplicationServices.h>
@@ -18,6 +19,22 @@
 @end
 @implementation ClipboardMaterialView
 - (NSView*)hitTest:(NSPoint)point {return nil;}
+@end
+
+API_AVAILABLE(macos(26.0))
+@interface ClipboardGlassView : NSGlassEffectView
+@property CGFloat panelCornerRadius;
+@end
+static constexpr CGFloat glassOverflow=16;
+@implementation ClipboardGlassView
+- (NSView*)hitTest:(NSPoint)point {return nil;}
+- (void)layout {
+    [super layout];
+    CAShapeLayer* mask=(CAShapeLayer*)self.layer.mask;
+    if(!mask) {mask=[CAShapeLayer layer];self.layer.mask=mask;}
+    CGPathRef path=CGPathCreateWithRoundedRect(NSInsetRect(self.bounds,glassOverflow,glassOverflow),self.panelCornerRadius,self.panelCornerRadius,nullptr);
+    mask.path=path;CGPathRelease(path);
+}
 @end
 
 @interface ClipboardSharingDelegate : NSObject <NSSharingServicePickerDelegate>
@@ -65,6 +82,7 @@ static OSStatus hotkeyHandler(EventHandlerCallRef, EventRef event, void* user) {
 }
 DesktopBridge::DesktopBridge(QObject* parent): QObject(parent), native(new MacState) {
     connect(&timer,&QTimer::timeout,this,&DesktopBridge::poll);
+    connect(this,&DesktopBridge::pointerPressed,this,&DesktopBridge::closePreview);
     auto* state=static_cast<MacState*>(native);
     state->globalMouseObserver=[NSEvent addGlobalMonitorForEventsMatchingMask:(NSEventMaskLeftMouseDown|NSEventMaskRightMouseDown|NSEventMaskOtherMouseDown) handler:^(NSEvent* event) {
         const CGPoint point=CGEventGetLocation(event.CGEvent);
@@ -301,8 +319,29 @@ void DesktopBridge::applyMaterial(QWindow* window) {
     nativeWindow.hidesOnDeactivate=NO;
     nativeWindow.opaque=NO; nativeWindow.backgroundColor=NSColor.clearColor;
     nativeWindow.hasShadow=NO;
-    if(window->flags().testFlag(Qt::WindowStaysOnTopHint)) nativeWindow.level=CGWindowLevelForKey(kCGDockWindowLevelKey)+1;
+    if(window->flags().testFlag(Qt::WindowStaysOnTopHint)) {
+        nativeWindow.level=CGWindowLevelForKey(kCGDockWindowLevelKey)+1;
+        nativeWindow.ignoresMouseEvents=NO;
+        nativeWindow.acceptsMouseMovedEvents=YES;
+    }
     const CGFloat radius=window->property("cornerRadius").isValid() ? window->property("cornerRadius").toDouble() : 20.0;
+    if(@available(macOS 26.0,*)) {
+        ClipboardGlassView* glass=nil;
+        for(NSView* child in content.subviews) if([child isKindOfClass:ClipboardGlassView.class]) {glass=(ClipboardGlassView*)child;break;}
+        if(!glass) {
+            glass=[[ClipboardGlassView alloc] initWithFrame:content.bounds];
+            glass.autoresizingMask=NSViewWidthSizable|NSViewHeightSizable;
+            [content addSubview:glass positioned:NSWindowBelow relativeTo:nil];
+        }
+        // Keep Regular's blur/tint, but crop its reflective rim outside the visible panel.
+        glass.frame=NSInsetRect(content.bounds,-glassOverflow,-glassOverflow);
+        glass.style=NSGlassEffectViewStyleRegular;glass.cornerRadius=0;glass.panelCornerRadius=radius;
+        glass.appearance=[NSAppearance appearanceNamed:window->property("dark").toBool() ? NSAppearanceNameDarkAqua : NSAppearanceNameAqua];
+        glass.wantsLayer=YES;glass.layer.zPosition=-1;
+        glass.needsLayout=YES;[glass layoutSubtreeIfNeeded];
+        window->setProperty("nativeGlass",true);
+        return;
+    }
     NSVisualEffectView* material=nil;
     for(NSView* child in content.subviews) if([child isKindOfClass:ClipboardMaterialView.class]) {material=(NSVisualEffectView*)child;break;}
     if(!material) {

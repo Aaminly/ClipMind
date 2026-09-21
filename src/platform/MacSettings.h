@@ -4,6 +4,7 @@ class AppSettings;
 class HistoryModel;
 class AiClient;
 class DesktopBridge;
+class ICloudSync;
 
 class MacSettings final : public QObject {
     Q_OBJECT
@@ -18,6 +19,7 @@ public:
     Q_INVOKABLE void show();
     Q_INVOKABLE void hide();
     void refresh();
+    void setSyncService(ICloudSync* service);
 signals:
     void visibleChanged();
     void pageChanged();

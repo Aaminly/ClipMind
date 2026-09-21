@@ -16,9 +16,10 @@ Item {
     property real dragOffset: 0
     property real dragWidth: 0
     signal manageRequested(string board, real menuX, real menuY)
-    readonly property color ink: dark ? "#f5f5f7" : "#1c222b"
-    readonly property color muted: dark ? "#ababaf" : "#414750"
-    implicitWidth: contents.width + add.width + 8
+    readonly property color ink: dark ? "#dfdfe0" : "#383a3d"
+    readonly property color hoverFill: dark ? "#0cffffff" : "#0c000000"
+    readonly property color selectedFill: dark ? "#18ffffff" : "#18000000"
+    implicitWidth: contents.width + add.width + 16
     implicitHeight: 40
     function selectBoard(id) { finishEditing(); history.boardId=id; history.pinnedOnly=false }
     function finishEditing(cancel=false) {
@@ -59,33 +60,35 @@ Item {
     }
     component Tab: Button {
         height: tabs.height
-        leftPadding: 12; rightPadding: 12
+        hoverEnabled: true
+        leftPadding: 10; rightPadding: 10
         font.family: systemUiFont.family
-        font.pixelSize: 13; font.weight: Font.Medium
+        font.pixelSize: 14; font.weight: Font.Normal
         palette.buttonText: tabs.ink
         contentItem: Text { text: parent.text; font: parent.font; color: tabs.ink; verticalAlignment: Text.AlignVCenter; textFormat: Text.PlainText }
         background: Rectangle {
-            anchors.verticalCenter: parent.verticalCenter; width: parent.width; height: 28; radius: 6
-            color: parent.checked || parent.down ? (tabs.dark ? "#24ffffff" : "#24000000") : "transparent"
+            anchors.verticalCenter: parent.verticalCenter; width: parent.width; height: 28; radius: height/2
+            color: parent.down ? (tabs.dark ? "#24ffffff" : "#24000000") : parent.checked ? tabs.selectedFill : parent.hovered ? tabs.hoverFill : "transparent"
             border.width: parent.visualFocus ? 1 : 0; border.color: "#3898ff"
         }
     }
     Flickable {
         id: scroll; objectName: "boardTabsScroll"
-        anchors { left: parent.left; right: add.left; rightMargin: 8; top: parent.top; bottom: parent.bottom }
+        anchors { left: parent.left; right: add.left; rightMargin: 16; top: parent.top; bottom: parent.bottom }
         contentWidth: contents.width; contentHeight: height; clip: true
         boundsBehavior: Flickable.StopAtBounds; flickableDirection: Flickable.HorizontalFlick
         Row {
-            id: contents; height: tabs.height; spacing: 4
+            id: contents; height: tabs.height; spacing: 8
             Tab {
                 id: clipboard; objectName: "clipboardTab"; text: "剪贴板"
+                leftPadding: 9; font.pixelSize: 13; font.weight: Font.DemiBold
                 checked: !history.boardId && !history.pinnedOnly
-                icon.source: "icons/history.svg"; icon.width: 14; icon.height: 14; icon.color: tabs.ink
-                width: clipboardLabel.implicitWidth+44
+                icon.source: "icons/history.svg"; icon.width: 16; icon.height: 16; icon.color: tabs.ink
+                width: clipboardLabel.implicitWidth+42
                 contentItem: Row {
                     spacing: 6
-                    Impl.IconImage { source: "icons/history.svg"; width: 14; height: 14; anchors.verticalCenter: parent.verticalCenter; color: tabs.dark ? "#a5a5aa" : tabs.muted; opacity: tabs.dark ? 0.8 : 1 }
-                    Text { id: clipboardLabel; text: "剪贴板"; color: tabs.ink; font: clipboard.font; anchors.verticalCenter: parent.verticalCenter }
+                    Impl.IconImage { objectName: "clipboardHistoryIcon"; source: "icons/history.svg"; width: 16; height: 16; anchors.verticalCenter: parent.verticalCenter; color: tabs.ink }
+                    Text { id: clipboardLabel; text: "剪贴板"; color: tabs.ink; font: clipboard.font; renderType: Text.NativeRendering; anchors.verticalCenter: parent.verticalCenter }
                 }
                 onClicked: tabs.selectBoard("")
                 onCheckedChanged: if(checked) tabs.reveal(clipboard)
@@ -105,8 +108,7 @@ Item {
                     z: tabs.draggingIndex===index ? 1 : 0
                     transform: Translate { x: tab.dragShift }
                     TextMetrics { id: nameMetrics; font: tab.font; text: tab.editing ? tabs.draftName : tab.modelData.name }
-                    leftPadding: 14; rightPadding: 14
-                    width: 48 + Math.min(180,Math.max(26,nameMetrics.advanceWidth))
+                    width: 38 + Math.min(180,Math.max(26,nameMetrics.advanceWidth)) + (editing ? 1 : 0)
                     Accessible.name: modelData.name
                     onClicked: if(!editing) tabs.selectBoard(modelData.id)
                     onCheckedChanged: if(checked) Qt.callLater(()=>tabs.reveal(tab))
@@ -114,15 +116,15 @@ Item {
                     contentItem: Item {
                         Rectangle { width: 12; height: width; radius: width/2; anchors.verticalCenter: parent.verticalCenter; color: tab.modelData.color }
                         Text {
-                            id: label; x: 20; width: parent.width-x; anchors.verticalCenter: parent.verticalCenter
-                            text: tab.modelData.name; textFormat: Text.PlainText; font: tab.font; color: tabs.ink; elide: Text.ElideRight; visible: !tab.editing
+                            id: label; x: 18; width: parent.width-x; anchors.verticalCenter: parent.verticalCenter
+                            text: tab.modelData.name; textFormat: Text.PlainText; font: tab.font; renderType: Text.NativeRendering; color: tabs.ink; elide: Text.ElideRight; visible: !tab.editing
                         }
                         TextField {
                             objectName: "boardName_"+tab.modelData.id
                             x: label.x; width: parent.width-x; anchors.verticalCenter: parent.verticalCenter
-                            visible: tab.editing; text: tabs.draftName; font: tab.font; color: tabs.ink
+                            visible: tab.editing; text: tabs.draftName; font: tab.font; renderType: Text.NativeRendering; color: tabs.ink
                             onTextChanged: if(tab.editing && !tabs.finishing) tabs.draftName=text
-                            padding: 0; selectByMouse: true; maximumLength: 80; Accessible.name: "收藏夹名称"
+                            padding: 0; leftPadding: 0; selectByMouse: true; maximumLength: 80; Accessible.name: "收藏夹名称"
                             background: null
                             onVisibleChanged: if(visible) Qt.callLater(()=> {tabs.reveal(tab); forceActiveFocus(); selectAll()})
                             Component.onCompleted: if(visible) Qt.callLater(()=> {tabs.reveal(tab); forceActiveFocus(); selectAll()})
@@ -166,7 +168,7 @@ Item {
                         onCanceled: { moving=false; tabs.insertion=-1; tabs.draggingIndex=-1; tabs.dragOffset=0 }
                     }
                     Rectangle {
-                        anchors.centerIn: parent; width: parent.width; height: 28; radius: 6
+                        anchors.centerIn: parent; width: parent.width; height: 28; radius: height/2
                         visible: tab.editing; color: "transparent"; border.width: 2; border.color: tabs.dark ? "#659dcc" : "#438bc1"
                     }
                     DropArea {
@@ -193,9 +195,11 @@ Item {
     }
     ToolButton {
         id: add; objectName: "addBoardButton"; anchors.right: parent.right; height: parent.height; width: 32
+        hoverEnabled: true
         text: "新建收藏夹"; Accessible.name: text
-        icon.source: "icons/plus.svg"; icon.width: 20; icon.height: 20; icon.color: tabs.muted; display: AbstractButton.IconOnly
-        background: Rectangle { anchors.centerIn: parent; width: 30; height: 30; radius: 6; color: add.down ? (tabs.dark ? "#24ffffff" : "#24000000") : "transparent"; border.width: add.visualFocus ? 1 : 0; border.color: "#3898ff" }
+        padding: 0
+        icon.source: "icons/plus.svg"; icon.width: 20; icon.height: 20; icon.color: tabs.ink; display: AbstractButton.IconOnly
+        background: Rectangle { anchors.centerIn: parent; width: 28; height: 28; radius: height/2; color: add.down ? tabs.selectedFill : add.hovered ? tabs.hoverFill : "transparent"; border.width: add.visualFocus ? 1 : 0; border.color: "#3898ff" }
         onClicked: tabs.createBoard()
     }
 }

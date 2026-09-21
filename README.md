@@ -4,9 +4,7 @@ Qt Quick/QML 界面、C++ 数据核心，macOS / Windows 分别接原生系统 A
 
 ## 使用
 
-macOS 开发包：`dist/ClipMind.app`。默认 Control+Option+V 呼出底部卡片带，现有 Paste 的 Option+C 不变；可在设置中调整，冲突时保留原快捷键。
-
-macOS 的所有本地 CMake 构建（包括 Debug / Release）统一覆盖这个固定开发包，始终从 `open dist/ClipMind.app` 启动。构建目录不再生成额外 `.app`；DMG 临时副本放在隐藏的缓存目录，打包结束自动清理，避免应用搜索累积重复入口。
+macOS 日常开发入口固定为 `build/ClipMind.app`，在 `clipboard/` 执行 `open "$PWD/build/ClipMind.app"`。每台开发机器只保留一个常驻实例，更新原路径，不使用 `open -n`；沙盒测试前退出日常实例，结束后退出测试实例并清理临时应用包，再恢复日常入口。`dist/` 仅用于发布打包，详见 [开发规则](AGENTS.md)。默认 Control+Option+V 呼出底部卡片带，现有 Paste 的 Option+C 不变；可在设置中调整，冲突时保留原快捷键。
 
 - 点击选卡，方向键切换，空格预览，回车或双击粘贴，Esc 收起。Mac 直接粘贴需要用户授予辅助功能权限；权限后的真实目标应用验收尚未完成。
 - 搜索入口默认收起。右键菜单包含复制、纯文本、编辑、OCR、收藏夹、队列和删除，主界面不再铺满操作按钮。
@@ -94,7 +92,11 @@ stdio 每行一个 JSON-RPC 对象，单请求上限 1 MiB，最终编码响应�
 
 ## 数据与性能边界
 
-数据使用 Qt AppLocalDataLocation，Mac 通常为 `~/Library/Application Support/AITools/AIClipboard/`，Windows 在当前用户本地应用数据目录。SQLite 当前未加密；跨设备同步和共享尚未实现。不会自动上传历史。
+数据使用 Qt AppLocalDataLocation，Mac 通常为 `~/Library/Application Support/AITools/AIClipboard/`，Windows 在当前用户本地应用数据目录。SQLite 当前未加密。macOS 的原生「设置 → 通用 → 同步」提供 iCloud 同步，默认关闭；开启后使用同一 Apple 账户的 iCloud 云盘，云端目录为 `iCloud Drive/ClipMind/v1`，本机 SQLite/WAL 不进入云盘。同步已知格式的文本、链接、富文本、内嵌图片、收藏夹和已保存 Wiki；文件、文件夹、文件承诺及包含未知私有格式的记录整条留在本机，设置、密钥、向量索引和未保存草稿也不上传。
+
+同步占用用户的 iCloud 空间。图片保持原始质量，在发布设备内按摘要去重；其他设备独立编辑可能产生额外副本。设置显示本应用可见文件的逻辑大小估算，不能代表整个 iCloud 的配额。主动删除会同步传播；保留天数只清理本机缓存。旧附件只有在当前设备的替代记录确认上传、且不再被发布记录或冲突引用后才回收。关闭会停止后续同步，但不撤回系统已经接受的上传，也不清空云端数据。
+
+网络、权限、配额或账户变化错误会显示在设置中，可重试或通过原生对话框重新授权目录。冲突内容可在「查看冲突…」预览并恢复为新记录。同步文件使用 iCloud 的保护，没有新增应用层端到端加密。Windows 仍仅使用本机存储；本轮已验证本机真实 iCloud 上传与隔离数据库交换，**尚未完成两台实体 Mac 的端到端验收**。
 
 单记录原始负载最多 64 MiB，最多 1024 个项目、每项目 256 种格式。Mac 180 ms 检查剪贴板代数，间隔内已被覆盖的内容无法恢复。原生格式读取仍在主线程；哈希和持久写入使用有界后台队列，退出等待已接收写入。超限或队列满会明确报告未保存。
 

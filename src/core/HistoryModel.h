@@ -77,6 +77,7 @@ public:
     void applyPreferences(const QVariantMap& values);
     Q_INVOKABLE void refresh(bool contentChanged=false);
     Q_INVOKABLE void appendSemanticResults(const QString& query,const QString& board,const QString& kind,bool pinned,const QVariantList& hits);
+    void refreshFromSync(const QStringList& ids,bool boardsChanged);
     bool moveToFront(const QString& id);
     Q_INVOKABLE QString kindAt(int index) const;
     Q_INVOKABLE QString idAt(int index) const;

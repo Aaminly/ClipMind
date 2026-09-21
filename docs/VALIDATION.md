@@ -127,3 +127,25 @@ Homebrew 原有 `/opt/homebrew/opt/libpng` 是 Codex 文档运行时创建的兼
 - 新增深浅主题按下态像素中心回归；旧尺寸实测触发偏移断言（裁剪内 -3.25、-2 逻辑像素），修正后两个方向均在 1 逻辑像素内。
 - 正式应用实机点击添加能打开系统应用选择器，Escape 取消后保持空列表；原生测试、CTest 9/9、部署 smoke、签名与依赖检查通过。
 - 仅调整原生布局尺寸，无新增动画、定时器或后台工作。
+
+
+## 2026-09-19 macOS iCloud Drive 同步
+
+本轮实现保留本机 SQLite/WAL，通过事务内捕获的同步记录、每设备独立发布文件和原始内容附件交换数据。默认关闭，macOS AppKit「通用 → 同步」提供开关、状态、约计占用、重试、授权访问和冲突预览/恢复；Windows 不增加云同步。文件、文件夹、文件承诺及包含未知私有格式的记录整条排除。用户主动删除产生墓碑；自动过期只隐藏/清理本机历史，不传播删除。
+
+验证环境：macOS 26.6.2 / Apple Silicon / Homebrew Qt 6.11.2 / Release。
+
+- `cmake --build build --parallel 4` 成功。`ctest --test-dir build --output-on-failure`：14/14 套件通过，43.79 秒。覆盖原有核心、MCP、模型、QML 明暗、原生交互、AI、Wiki，新增 `sync` 和 `mac_icloud`。
+- 同步回归：独立数据库交换、重复导入不回环、不同字段并发合并、删除与编辑双向保留冲突、恢复新记录、迁移机器写入身份、Wiki 历史可继续编辑、事务失败回滚、本机过期不复活、文件与私有格式排除、越界 tombstone 拒绝、17 MiB 合法文本交换、非法账本、符号链接和路径逃逸。
+- 回收检查：未确认上传不能当成已上传；缺少任一安全条件不得退休；本机已有发布跟随远端编辑更新；实际云端当前版本与本机账本不一致时重新发布。闲置 flush 的 WAL 大小不变，防止文件监听自触发循环。
+- `CLIPMIND_LIVE_ICLOUD_TEST=1 build/mac_icloud_tests liveICloudRoundTrip`：在真实 iCloud Drive 的随机隔离 Validation 目录写入合成文本，系统报告上传完成；第二份本机临时数据库导入文本，随后导入删除标记；原发布设备的旧附件回收验证通过。最终一次 4.206 秒，测试文件已清除。首次试跑遇到 Apple 暂态账户上传错误，资源随后变为 uploaded；验证按真实重试流程通过，没有以本地写入成功替代上传证明。
+- 原生 `syncControlAppearance` 检查两主题、开启/关闭/禁用、键盘焦点与辅助功能标签；原生窗口实屏截图位于 `build/icloud-settings-sync-*.png`。关闭操作持久化，未启用时不创建云端发布账本。首次用于 NSView 缓存的截图没有包含合成层，已改用实际窗口截图并人工核对。
+- 同步关闭时，使用同一份 500 条合成历史、各 5 轮真实窗口测试：首帧中位数 385 → 386 ms，首屏可见内容 385 → 386 ms，常驻再次呼出 37 → 31 ms。约 1 ms 的首帧变化属于本次观测；没有宣称性能提升。原始报告为 `build/sync-before.json`、`build/sync-after.json`。
+
+仍未验收：两台实体 Mac 的云端下载/长期离线恢复、真实账户退出与切换、撤销目录权限、配额耗尽、系统生成的 NSFileVersion 并发冲突、睡眠唤醒，以及同步开启时的大型真实图库性能。目录模拟和本机隔离数据库只证明相应协议行为，不替代这些端到端场景。同步原始载荷和冲突副本仍保留本机副本；当前没有额外的本机同步附件缓存容量上限。没有提交、推送或发布。
+
+开发包：`build/icloud-dev/ClipMind.app` 补齐 Qt 运行库、原有本地模型及 offscreen 验证插件，保留为本机开发构建，不替代正式 `scripts/build-macos.sh` 发布流程。当前缺少官方 Qt macOS 15 SDK，`macos_bundle_check.py` 如实拒绝了 Info.plist 最低版本和 Homebrew Qt 依赖的 macOS 26 下限；未通过 macOS 15 发布包检查，不生成面向 macOS 15 的 DMG。
+
+打包复验曾发现将 Qt 运行库直接部署到编译输出后，再链接新二进制会混用 Homebrew 与包内 Qt，导致两项 QML 冒烟失败。已定位并移除本轮写入编译目录的部署运行库，改为在 `build/icloud-dev/ClipMind.app` 独立部署；编译输出与可移动开发包分别验证，未跳过原失败测试。
+
+最终收尾：全套 CTest 14/14 后，仅原生动作按钮右对齐调整另跑完整 `mac_settings_tests`（8 passed / 0 failed，含 init/cleanup），并重新核对实屏。离线关闭状态读取历史冲突、恢复副本的新时间/标题、错误回收账本均有回归。独立开发包的深浅 QML smoke、运行时不加载 Homebrew 路径、`codesign --verify --deep --strict` 全部通过；开发包最低系统版本明确标为 26.0。macOS 15 发布检查仍失败，仅有系统版本下限相关诊断，未降低验收脚本要求。

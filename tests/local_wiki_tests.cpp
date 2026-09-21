@@ -5,6 +5,12 @@
 class LocalWikiTests:public QObject {
     Q_OBJECT
 private slots:
+    void syncRefreshPreservesDraft() {
+        QTemporaryDir dir;LocalModels downloads(dir.filePath("models"));LocalWiki wiki(dir.filePath("wiki.sqlite"),"",&downloads);
+        QVERIFY(wiki.collect({QVariantMap{{"id","source"},{"title","title"},{"text","unfinished"}}}));
+        const auto draft=wiki.draft();QSignalSpy changed(&wiki,&LocalWiki::libraryChanged);
+        wiki.refreshFromSync({"remote"});QCOMPARE(changed.count(),1);QCOMPARE(wiki.draft(),draft);
+    }
     void selectedSourcesAndPreferencesStayLocal() {
         QTemporaryDir dir;LocalModels downloads(dir.filePath("models"));LocalWiki wiki(dir.filePath("wiki.sqlite"),"",&downloads);
         const QVariantList sources{QVariantMap{{"id","clip1"},{"title","发布资料"},{"text","通过流水线发布服务。"}}};

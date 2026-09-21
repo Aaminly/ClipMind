@@ -9,6 +9,7 @@
 #include "platform/DesktopBridge.h"
 #ifdef Q_OS_MACOS
 #include "platform/MacSettings.h"
+#include "core/ICloudSync.h"
 #endif
 #include <QApplication>
 #include <QTranslator>
@@ -82,6 +83,7 @@ public:
 private: QString path; HistoryModel* model;
 };
 int main(int argc,char** argv) {
+    DesktopBridge::configureRendering();
     startupClock.start();startupProfile=!qEnvironmentVariableIsEmpty("AICLIPBOARD_PROFILE_DATA");
     #ifdef Q_OS_UNIX
     umask(0077);
@@ -193,7 +195,12 @@ int main(int argc,char** argv) {
     maintenance.start(60000);
     startupMark("preferences");
 #ifdef Q_OS_MACOS
+    ICloudSync cloudSync(directory,&preferences);
     MacSettings nativeSettings(&preferences,&history,&aiClient,&desktop,QCoreApplication::applicationDirPath()+"/AIClipboardMCP");
+    nativeSettings.setSyncService(&cloudSync);
+    QObject::connect(&cloudSync,&ICloudSync::historyChanged,&history,&HistoryModel::refreshFromSync);
+    QObject::connect(&cloudSync,&ICloudSync::wikiChanged,&localWiki,&LocalWiki::refreshFromSync);
+    if(!isolated && preferences.values().value("icloudSync").toBool())QTimer::singleShot(0,&cloudSync,[&cloudSync]{cloudSync.requestEnabled(true);});
 #endif
     QQmlApplicationEngine engine;
     engine.rootContext()->setContextProperty("systemUiFont",QFontDatabase::systemFont(QFontDatabase::GeneralFont));
@@ -342,6 +349,10 @@ Window {
         const auto blank=rendered.pixelColor(qRound(12*scaleFactor),qRound(20*scaleFactor));
         qInfo()<<"QML backdrop alpha"<<blank.alpha();
         const bool clearBackdrop=window->property("dark").toBool() ? blank.alpha()<40 : blank.alpha()==0;
+        qInfo()<<"Smoke identity/icons"<<app.applicationDisplayName()<<app.applicationName()<<window->title()
+               <<!brandIcon.pixmap(32,32).isNull()<<!trayIcon.pixmap(22,22).isNull();
+        qInfo()<<"Smoke list"<<(list?list->property("spacing"):QVariant())<<(list?list->height():-1)
+               <<window->isVisible()<<history.rowCount();
         bool ok=app.applicationDisplayName()=="ClipMind" && app.applicationName()=="AIClipboard"
             && !brandIcon.pixmap(32,32).isNull() && !trayIcon.pixmap(22,22).isNull()
             && window->title()=="ClipMind" && clearBackdrop && window->format().alphaBufferSize()>=8 && window->height()==324 && toolbar && controls && list

@@ -89,10 +89,12 @@ static NSString* ns(const QString& value) { return value.toNSString(); }
 - (void)boardAction:(NSMenuItem*)sender {
     if(self.bridge) emit self.bridge->previewAction(QString::fromNSString(self.clipId),QString::fromNSString(sender.representedObject));
 }
+- (void)popoverWillClose:(NSNotification*)notification {
+    if(self.bridge) emit self.bridge->previewClosed();
+}
 - (void)popoverDidClose:(NSNotification*)notification {
     if(self.keyMonitor) {[NSEvent removeMonitor:self.keyMonitor];self.keyMonitor=nil;}
     [self.quickLook close];self.quickLook=nil;self.scroll.documentView=nil;self.shareItems=nil;
-    if(self.bridge) emit self.bridge->previewClosed();
 }
 @end
 
@@ -203,7 +205,14 @@ bool DesktopBridge::previewContains(const QPoint& position) const {
     };
     return contains(contains,window);
 }
-void DesktopBridge::closePreview() { [[( __bridge ClipboardPreview*)previewNative popover] close]; }
+void DesktopBridge::closePreview() {
+    NSPopover* popover=[(__bridge ClipboardPreview*)previewNative popover];
+    // Finish closing before another click/Space can reopen this same popover.
+    const BOOL animates=popover.animates;
+    popover.animates=NO;
+    [popover close];
+    popover.animates=animates;
+}
 void DesktopBridge::destroyPreview() {
     ClipboardPreview* controller=(__bridge_transfer ClipboardPreview*)previewNative;previewNative=nullptr;
     [controller.popover close];controller.bridge=nullptr;

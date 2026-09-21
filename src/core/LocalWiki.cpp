@@ -8,6 +8,15 @@
 #include <QSet>
 #include <QRegularExpression>
 
+void LocalWiki::refreshFromSync(const QStringList& ids) {
+    if(busy() && phase!=Generating)cancel();
+    matches.clear();
+    if(!currentDraft.isEmpty() && ids.contains(currentDraft.value("id").toString())){
+        message="其他设备已更新此页面；当前草稿已保留，保存会创建新版本。";
+        currentDraft["unsaved"]=true;emit draftChanged();
+    }
+    emit libraryChanged();emit changed();
+}
 LocalWiki::LocalWiki(const QString& path,const QString& exe,LocalModels* downloads,QObject* parent)
     :QObject(parent),store(path),database(path),executable(exe),models(downloads) {
     connect(models,&LocalModels::changed,this,&LocalWiki::changed);

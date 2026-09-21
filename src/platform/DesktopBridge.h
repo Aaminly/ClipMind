@@ -14,6 +14,7 @@ class DesktopBridge : public QObject {
 public:
     explicit DesktopBridge(QObject* parent = nullptr);
     ~DesktopBridge();
+    static void configureRendering();
     void start();
     bool showPreview(const Clip& clip,QWindow* window,const QRectF& anchor,bool dark,const QVariantList& boards={});
     Q_INVOKABLE void closePreview();

@@ -74,6 +74,9 @@ private slots:
             QSqlQuery q(db); QVERIFY(q.exec("EXPLAIN QUERY PLAN SELECT id,hash FROM clips WHERE deleted=0 ORDER BY created DESC,rowid DESC LIMIT 1"));
             QString plan; while(q.next()) plan+=q.value(3).toString();
             QVERIFY2(!plan.contains("TEMP B-TREE"),qPrintable(plan));
+            QVERIFY(q.exec("EXPLAIN QUERY PLAN SELECT id FROM clips WHERE deleted=0 AND hash=x'01' ORDER BY created DESC,rowid DESC LIMIT 1"));
+            plan.clear(); while(q.next()) plan+=q.value(3).toString();
+            QVERIFY2(plan.contains("SEARCH clips USING INDEX clips_hash_time") && !plan.contains("TEMP B-TREE"),qPrintable(plan));
         }
         QSqlDatabase::removeDatabase(connection);
     }
@@ -231,12 +234,34 @@ private slots:
         QCOMPARE(page[0].text, QString("100%_done"));
         QVERIFY(page[0].parts.isEmpty()); // Lists must not hydrate full payloads.
     }
-    void adjacentDedupePreservesChronology() {
+    void repeatedContentMovesOriginalToFront() {
         HistoryStore db(":memory:"); auto a = db.save(textClip("A", 10));
         QCOMPARE(db.save(textClip("A", 20)), a); QCOMPARE(db.count(), 1);
-        db.save(textClip("B", 30)); auto secondA = db.save(textClip("A", 40));
-        QVERIFY(a != secondA); QCOMPARE(db.count(), 3);
-        QCOMPARE(db.search()[0].created, qint64(40));
+        const auto board=db.createBoard("Keep","#123456"); QVERIFY(db.moveToBoard(a,board));
+        QVERIFY(db.queueAction("add",a)); const auto payload=db.get(a).parts;
+        const auto b=db.save(textClip("B", 30));
+        auto again=textClip("A",30); again.source="Another app"; again.sourceId="other.app";
+        QCOMPARE(db.save(again,true),a); QCOMPARE(db.count(),2);
+        QCOMPARE(db.search()[0].id,a); QCOMPARE(db.search()[1].id,b);
+        QCOMPARE(db.get(a).parts,payload); QCOMPARE(db.get(a).boardId,board); QVERIFY(db.get(a).pinned);
+        QCOMPARE(db.queueItems(),QStringList{a});
+        const auto newest=db.save(textClip("C",30)); QCOMPARE(db.search().first().id,newest);
+        QVERIFY(db.remove(a)); const auto replacement=db.save(again);
+        QVERIFY(!replacement.isEmpty()); QVERIFY(replacement!=a); QCOMPARE(db.count(),3);
+    }
+    void legacyDuplicatesDisplayOnceWithoutLosingReferences() {
+        HistoryStore db(":memory:"), legacy(":memory:");
+        const auto first=db.save(textClip("same",10)); const auto second=legacy.save(textClip("same",20));
+        const auto board=db.createBoard("Original","#123456"); QVERIFY(db.moveToBoard(first,board));
+        QVERIFY(db.queueAction("add",first)); QVERIFY(db.renameItem(first,"custom title"));
+        QCOMPARE(db.importArchive(legacy.exportArchive()),1);
+        const auto other=db.save(textClip("other",30));
+        QCOMPARE(db.search().size(),2); QCOMPARE(db.count(),2);
+        QCOMPARE(db.search({},false,1,1).first().id,second); QVERIFY(db.search({},false,2,1).isEmpty());
+        QCOMPARE(db.search({},true).first().id,first); QCOMPARE(db.search({},false,0,100,board).first().id,first);
+        QCOMPARE(db.search("custom title").first().id,first); QCOMPARE(db.queueItems(),QStringList{first});
+        QVERIFY(db.moveToFront(first)); QCOMPARE(db.search().first().id,first); QCOMPARE(db.search().last().id,other);
+        QCOMPARE(db.get(first).parts,db.get(second).parts); QVERIFY(!db.get(second).id.isEmpty());
     }
     void pinSurvivesRetention() {
         HistoryStore db(":memory:"); auto keep = db.save(textClip("Keep", 10));

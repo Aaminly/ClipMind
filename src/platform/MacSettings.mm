@@ -5,6 +5,9 @@
 #include "core/AppSettings.h"
 #include "core/HistoryModel.h"
 #include "core/AiClient.h"
+#include "core/ICloudSync.h"
+#include <QLocale>
+#include <QDateTime>
 #include <QKeySequence>
 
 @interface CMSettingsDocument : NSStackView
@@ -46,12 +49,18 @@ static NSView* row(NSString* title,NSView* control,NSString* help=nil) {
 @property(nonatomic) BOOL recording;
 - (void)stopRecording;
 @end
-@interface CMSettingsController : NSWindowController <NSWindowDelegate,NSTableViewDataSource,NSTableViewDelegate>
+@interface CMSettingsController : NSWindowController <NSWindowDelegate,NSTableViewDataSource,NSTableViewDelegate> {
+    QVariantList conflictChoices;
+}
+@property(nonatomic) NSTextView* conflictText;
+@property(nonatomic) NSImageView* conflictImage;
+- (void)selectConflict:(NSPopUpButton*)sender;
 @property(nonatomic,assign) MacSettings* bridge;
 @property(nonatomic,assign) AppSettings* settings;
 @property(nonatomic,assign) HistoryModel* history;
 @property(nonatomic,assign) AiClient* ai;
 @property(nonatomic,assign) DesktopBridge* desktop;
+@property(nonatomic,assign) ICloudSync* syncService;
 @property(nonatomic,copy) NSString* mcpCommand;
 @property(nonatomic) NSInteger page;
 @property(nonatomic) NSTableView* sidebar;
@@ -60,6 +69,7 @@ static NSView* row(NSString* title,NSView* control,NSString* help=nil) {
 @property(nonatomic) NSMutableDictionary<NSString*,NSControl*>* controls;
 @property(nonatomic) NSMutableDictionary<NSString*,NSArray*>* options;
 @property(nonatomic) NSTextField* feedback;
+@property(nonatomic) NSView* syncActions;
 @property(nonatomic) NSDictionary<NSString*,NSString*>* aiDraft;
 - (void)buildPage;
 - (void)sync;
@@ -211,6 +221,14 @@ static NSView* row(NSString* title,NSView* control,NSString* help=nil) {
         [groups addObject:[self group:@"保留历史" rows:@[
             row(@"保留时间",[self menu:@"keepDays" titles:@[@"1 天",@"1 周",@"1 个月",@"1 年",@"永久"] values:@[@1,@7,@30,@365,@0]]),
             row(@"清除未收藏的记录",[self button:@"删除历史…" key:@"clearHistory"])]]];
+        auto* syncStatus=label(@"已关闭",true);syncStatus.identifier=@"syncStatus";self.controls[@"syncStatus"]=syncStatus;
+        auto* syncUsage=label(@"",true);syncUsage.identifier=@"syncUsage";self.controls[@"syncUsage"]=syncUsage;
+        self.syncActions=row(@"",stack(@[[self button:@"重试" key:@"syncRetry"],[self button:@"授权访问…" key:@"syncAuthorize"],[self button:@"查看冲突…" key:@"syncConflicts"]],NSUserInterfaceLayoutOrientationHorizontal));
+        [groups addObject:[self group:@"同步" rows:@[
+            [self toggleRow:@"iCloud 同步" key:@"icloudSync" help:@"在使用同一 Apple 账户的 Mac 之间同步文本、图片、收藏夹和 Wiki。文件和文件夹仅保留在本机。"],
+            syncStatus,syncUsage,
+            self.syncActions,
+            label(@"占用你的 iCloud 储存空间。关闭只停止后续同步，不删除已上传内容。",true)]]];
     } else if(self.page==1) {
         [groups addObject:[self group:@"隐私" rows:@[
             [self toggleRow:@"在屏幕共享期间显示" key:@"showDuringSharing" help:self.desktop->supportsWindowSharing()?@"决定共享屏幕时是否展示剪贴板窗口。":@"当前 macOS 不支持可靠的屏幕捕获排除。"],
@@ -287,7 +305,30 @@ static NSView* row(NSString* title,NSView* control,NSString* help=nil) {
         }
     }
     [self.excluded reloadData];self.controls[@"removeExcluded"].enabled=self.excluded.selectedRow>=0;
+    if(self.controls[@"icloudSync"]){
+        const auto state=self.syncService?self.syncService->status():QVariantMap{};
+        const auto phase=state.value("phase","off").toString();
+        self.controls[@"icloudSync"].enabled=self.syncService!=nullptr;
+        ((NSSwitch*)self.controls[@"icloudSync"]).state=state.value("enabled",false).toBool()?NSControlStateValueOn:NSControlStateValueOff;
+        QString text=QMap<QString,QString>{{"off","已关闭"},{"preparing","正在准备 iCloud 同步…"},{"syncing","正在同步…"},{"waiting","等待 iCloud 上传或下载…"},{"idle","已处理当前可见变更"},{"error","同步已暂停"}}.value(phase);
+        if(!state.value("error").toString().isEmpty())text+="\n"+state.value("error").toString();
+        const auto time=state.value("lastProcessed").toDateTime();if(time.isValid())text+="\n最近处理："+QLocale().toString(time,QLocale::ShortFormat);
+        ((NSTextField*)self.controls[@"syncStatus"]).stringValue=ns(text);
+        ((NSTextField*)self.controls[@"syncUsage"]).stringValue=ns(state.contains("lastProcessed")?QString("%1：约 %2（本应用数据）").arg(state.value("usageComplete").toBool()?"同步数据":"已发现",QLocale().formattedDataSize(state.value("bytes").toLongLong())):QString("开启后统计同步数据占用"));
+        self.controls[@"syncAuthorize"].hidden=phase!="error";
+        self.controls[@"syncRetry"].hidden=!state.value("canRetry").toBool();
+        self.controls[@"syncConflicts"].hidden=!self.syncService || self.syncService->conflicts().isEmpty();
+        self.syncActions.hidden=self.controls[@"syncRetry"].hidden && self.controls[@"syncAuthorize"].hidden && self.controls[@"syncConflicts"].hidden;
+    }
     self.controls[@"saveAi"].enabled=!self.ai->busy();self.controls[@"clearKey"].enabled=self.ai->hasKey() && !self.ai->busy();
+}
+- (void)selectConflict:(NSPopUpButton*)sender {
+    const auto index=sender.indexOfSelectedItem;if(index<0 || index>=conflictChoices.size() || !self.syncService)return;
+    const auto choice=conflictChoices[index].toMap(),fields=choice["record"].toMap()["fields"].toMap(),content=fields["content"].toMap()["value"].toMap();
+    self.conflictText.string=ns(content.value("body",content.value("text")).toString());
+    const auto bytes=self.syncService->conflictImage(choice["id"].toString());
+    self.conflictImage.image=bytes.isEmpty()?nil:[[NSImage alloc] initWithData:[NSData dataWithBytes:bytes.constData() length:bytes.size()]];
+    self.conflictImage.hidden=bytes.isEmpty();
 }
 - (void)alert:(NSString*)title message:(NSString*)message {
     auto* alert=[NSAlert new];alert.messageText=title;alert.informativeText=message;[alert addButtonWithTitle:@"好"];
@@ -317,6 +358,32 @@ static NSView* row(NSString* title,NSView* control,NSString* help=nil) {
 }
 - (void)act:(NSControl*)sender {
     NSString* key=sender.identifier;
+    if([key isEqualToString:@"icloudSync"]){if(self.syncService)self.syncService->requestEnabled(((NSSwitch*)sender).state==NSControlStateValueOn);[self sync];return;}
+    if([key isEqualToString:@"syncAuthorize"]){if(self.syncService)self.syncService->authorizeAccess();return;}
+    if([key isEqualToString:@"syncRetry"]){if(self.syncService)self.syncService->retry();return;}
+    if([key isEqualToString:@"syncConflicts"]){
+        const auto choices=self.syncService?self.syncService->conflicts():QVariantList{};if(choices.isEmpty())return;
+        conflictChoices=choices;
+        auto* alert=[NSAlert new];alert.messageText=@"同步冲突版本";alert.informativeText=@"原内容已保留。选择一个版本，恢复为新记录；现有内容不被覆盖。";
+        auto* menu=[[NSPopUpButton alloc] initWithFrame:NSMakeRect(0,0,360,28) pullsDown:NO];
+        for(const auto& choice:choices){const auto fields=choice.toMap()["record"].toMap()["fields"].toMap();
+            auto title=fields["title"].toMap()["value"].toString();if(title.isEmpty())title=fields["content"].toMap()["value"].toMap()["title"].toString();
+            [menu addItemWithTitle:ns((title.isEmpty()?QString("冲突版本"):title).left(80))];}
+        auto* scroll=[[NSScrollView alloc] initWithFrame:NSMakeRect(0,0,360,160)];scroll.hasVerticalScroller=YES;
+        self.conflictText=[[NSTextView alloc] initWithFrame:NSMakeRect(0,0,360,160)];self.conflictText.editable=NO;self.conflictText.richText=NO;
+        self.conflictText.textColor=NSColor.labelColor;self.conflictText.backgroundColor=NSColor.textBackgroundColor;
+        self.conflictText.autoresizingMask=NSViewWidthSizable;self.conflictText.textContainer.widthTracksTextView=YES;scroll.documentView=self.conflictText;
+        [scroll.widthAnchor constraintEqualToConstant:360].active=YES;[scroll.heightAnchor constraintEqualToConstant:160].active=YES;
+        self.conflictImage=[[NSImageView alloc] initWithFrame:NSMakeRect(0,0,360,180)];self.conflictImage.imageScaling=NSImageScaleProportionallyDown;
+        [self.conflictImage.widthAnchor constraintEqualToConstant:360].active=YES;[self.conflictImage.heightAnchor constraintEqualToConstant:180].active=YES;
+        menu.target=self;menu.action=@selector(selectConflict:);[self selectConflict:menu];
+        alert.accessoryView=stack(@[menu,scroll,self.conflictImage]);[alert addButtonWithTitle:@"恢复为新记录"];[alert addButtonWithTitle:@"取消"];
+        [alert beginSheetModalForWindow:self.window completionHandler:^(NSModalResponse response){
+            self.conflictText=nil;self.conflictImage=nil;
+            if(response!=NSAlertFirstButtonReturn || !self.bridge || !self.syncService)return;
+            const auto index=menu.indexOfSelectedItem;if(index>=0 && index<choices.size()){const auto item=choices[index].toMap();self.syncService->restoreConflict(item["type"].toString(),item["id"].toString());}
+        }];return;
+    }
     if([sender isKindOfClass:CMShortcutButton.class]) {
         auto* recorder=(CMShortcutButton*)sender;[self.window makeFirstResponder:recorder];
         recorder.recording=YES;recorder.title=@"按下快捷键…";self.desktop->setShortcutRecording(true);return;
@@ -347,7 +414,8 @@ static NSView* row(NSString* title,NSView* control,NSString* help=nil) {
         else [self alert:@"无法移除密钥" message:ns(self.ai->error())];return;
     }
     if([key isEqualToString:@"clearHistory"]) {
-        [self confirm:@"删除历史？" message:@"删除全部未收藏历史记录。收藏夹内容保留，此操作无法撤销。" action:^{if(!self.history->clearHistory())[self alert:@"无法删除历史" message:ns(self.history->status())];}];return;
+        NSString* message=self.settings->values().value("icloudSync").toBool()?@"删除全部未收藏历史记录，并同步删除其他设备上的对应记录。收藏夹内容保留，此操作无法撤销。":@"删除全部未收藏历史记录。收藏夹内容保留。若曾启用 iCloud 同步，删除会在下次同步时传播到其他设备。此操作无法撤销。";
+        [self confirm:@"删除历史？" message:message action:^{if(!self.history->clearHistory())[self alert:@"无法删除历史" message:ns(self.history->status())];}];return;
     }
     if([key isEqualToString:@"resetShortcuts"]) {
         [self confirm:@"恢复默认快捷键？" message:@"将替换当前的快捷键和粘贴修饰键。" action:^{
@@ -404,3 +472,10 @@ void MacSettings::setPage(int page) {
 void MacSettings::show(){auto* native=(__bridge CMSettingsController*)controller;if(!native.window)[native loadWindow];native.settings->setValue("launchAtLogin",native.desktop->launchAtLogin());[native showWindow:nil];[native sync];[native.window makeKeyAndOrderFront:nil];[NSApp activateIgnoringOtherApps:YES];emit visibleChanged();}
 void MacSettings::hide(){auto* native=(__bridge CMSettingsController*)controller;if(!native.window)return;[native.window makeFirstResponder:nil];[native.window orderOut:nil];emit visibleChanged();}
 void MacSettings::refresh(){[(__bridge CMSettingsController*)controller sync];}
+void MacSettings::setSyncService(ICloudSync* service){
+    auto* native=(__bridge CMSettingsController*)controller;
+    if(native.syncService)disconnect(native.syncService,nullptr,this,nullptr);
+    native.syncService=service;
+    if(service){connect(service,&ICloudSync::changed,this,&MacSettings::refresh);connect(service,&QObject::destroyed,this,[this]{auto* c=(__bridge CMSettingsController*)controller;c.syncService=nullptr;refresh();});}
+    refresh();
+}
