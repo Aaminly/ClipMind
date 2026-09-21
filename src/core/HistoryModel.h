@@ -75,7 +75,8 @@ public:
     void capture(const Clip& clip);
     void setStatus(const QString& value);
     void applyPreferences(const QVariantMap& values);
-    Q_INVOKABLE void refresh();
+    Q_INVOKABLE void refresh(bool contentChanged=false);
+    Q_INVOKABLE void appendSemanticResults(const QString& query,const QString& board,const QString& kind,bool pinned,const QVariantList& hits);
     bool moveToFront(const QString& id);
     Q_INVOKABLE QString kindAt(int index) const;
     Q_INVOKABLE QString idAt(int index) const;
@@ -99,6 +100,8 @@ public:
     Q_INVOKABLE bool pasteNext();
     Q_INVOKABLE QString detail(const QString& id);
 signals:
+    void contentsChanged();
+    void semanticResultsAdded();
     void itemCaptured();
     void pasteFinished(bool sent);
     void draggingChanged();
@@ -119,6 +122,8 @@ private:
     void clearDisplayedRows();
     void updateRows(const QVector<Clip>& next);
     void searchPage(int offset);
+    void applySemanticResults();
+    QVariantList semanticHits;
     quint64 searchRevision=0;
     bool searchBusy=false, searchPending=false;
     bool beginPasteClip(const Clip& clip,bool plain,const QString& queueId={});

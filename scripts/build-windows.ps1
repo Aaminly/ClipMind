@@ -11,12 +11,15 @@ $bundleDir = "$projectDir/dist/windows"
 New-Item -ItemType Directory -Force $bundleDir | Out-Null
 Copy-Item "$projectDir/build-windows/ClipMind.exe" $bundleDir -Force
 Copy-Item "$projectDir/build-windows/AIClipboardMCP.exe" $bundleDir -Force
+Copy-Item "$projectDir/build-windows/ClipMindLocalInference.exe" $bundleDir -Force
 $qtPluginDir = & qtpaths --query QT_INSTALL_PLUGINS
 if ($LASTEXITCODE -ne 0) { throw 'Cannot locate Qt plugins' }
 New-Item -ItemType Directory -Force "$bundleDir/platforms" | Out-Null
 Copy-Item "$qtPluginDir/platforms/qoffscreen.dll" "$bundleDir/platforms" -Force
 & windeployqt --release --qmldir "$projectDir/qml" "$bundleDir/ClipMind.exe"
 if ($LASTEXITCODE -ne 0) { throw 'Qt deployment failed' }
+& windeployqt --release "$bundleDir/ClipMindLocalInference.exe"
+if ($LASTEXITCODE -ne 0) { throw 'Local inference deployment failed' }
 $previousQtPlatform = $env:QT_QPA_PLATFORM
 $env:QT_QPA_PLATFORM = 'offscreen'
 try {

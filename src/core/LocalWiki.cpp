@@ -8,8 +8,9 @@
 #include <QSet>
 #include <QRegularExpression>
 
-LocalWiki::LocalWiki(const QString& path,const QString& exe,const QString& modelDir,QObject* parent)
-    :QObject(parent),store(path),database(path),executable(exe),models(modelDir) {
+LocalWiki::LocalWiki(const QString& path,const QString& exe,LocalModels* downloads,QObject* parent)
+    :QObject(parent),store(path),database(path),executable(exe),models(downloads) {
+    connect(models,&LocalModels::changed,this,&LocalWiki::changed);
     deadline.setSingleShot(true);deadline.setInterval(180000);
     connect(&deadline,&QTimer::timeout,this,[this]{problem="本地处理超时，已停止。请减少材料后重试。";cancel();});
     connect(&worker,&QProcess::started,this,[this]{worker.write(requestBytes);worker.closeWriteChannel();requestBytes.clear();});
@@ -33,13 +34,14 @@ LocalWiki::LocalWiki(const QString& path,const QString& exe,const QString& model
     });
 }
 LocalWiki::~LocalWiki() {searchCancelled->store(true);worker.kill();worker.waitForFinished(3000);searchWatcher.waitForFinished();}
-bool LocalWiki::ready() const {return QFileInfo::exists(executable)&&QFileInfo::exists(models+"/generation.gguf")&&QFileInfo::exists(models+"/embedding.gguf");}
+bool LocalWiki::ready() const {return QFileInfo::exists(executable) && models->ready();}
 bool LocalWiki::fail(const QString& text) {phase=Idle;problem=text;message.clear();emit changed();return false;}
 bool LocalWiki::available() {
     if(busy()) return false;
     problem.clear();cancelled=false;
     if(!store.isOpen()) return fail(store.error());
-    if(!ready()) return fail("此应用包缺少本地模型资源，请使用包含模型的完整版本。");
+    if(!models->ready()) return fail("缺少本地 AI 模型，请先点击「下载模型」完成下载。");
+    if(!QFileInfo::exists(executable)) return fail("本地模型运行程序缺失，请重新安装应用。");
     return true;
 }
 static QString sourceKey(const QVariantMap& source) {
@@ -136,7 +138,7 @@ void LocalWiki::indexNext() {
 void LocalWiki::start(const QString& model,const QJsonObject& request) {
     output.clear();requestBytes=QJsonDocument(request).toJson(QJsonDocument::Compact);
     if(requestBytes.size()>2*1024*1024) {fail("输入超过本地处理上限");return;}
-    worker.setProgram(executable);worker.setArguments({"--model",models+"/"+model+".gguf"});
+    worker.setProgram(executable);worker.setArguments({"--model",models->filePath(model)});
     worker.start();deadline.start();emit changed();
 }
 void LocalWiki::finished(int code,QProcess::ExitStatus exitStatus) {

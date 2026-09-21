@@ -10,6 +10,23 @@
 class ModelTests : public QObject {
  Q_OBJECT
 private slots:
+ void semanticSearchAppendsWithoutResetOrChangingOriginal() {
+    HistoryModel model(":memory:",nullptr);
+    QVERIFY(model.createText("Unauthorized: missing bearer token"));const auto related=model.idAt(0);
+    const auto payload=model.selectedClip({related}).parts;
+    QVERIFY(model.createText("登录失败排查"));const auto exact=model.idAt(0);
+    model.setQuery("登录失败");QCOMPARE(model.rowCount(),1);
+    QPersistentModelIndex selected(model.index(0));QSignalSpy reset(&model,&QAbstractItemModel::modelReset);
+    const QVariantList hits{QVariantMap{{"id",related},{"title","认证失败"},{"preview","Unauthorized: missing bearer token"},{"kind","text"}},QVariantMap{{"id",exact}}};
+    QVERIFY(QMetaObject::invokeMethod(&model,"appendSemanticResults",Q_ARG(QString,QString("登录失败")),Q_ARG(QString,QString()),Q_ARG(QString,QString()),Q_ARG(bool,false),Q_ARG(QVariantList,hits)));
+    QCOMPARE(model.rowCount(),2);QCOMPARE(model.idAt(0),exact);QCOMPARE(model.idAt(1),related);
+    QCOMPARE(reset.count(),0);QVERIFY(selected.isValid());QCOMPARE(selected.row(),0);
+    QCOMPARE(model.selectedClip({related}).parts,payload);
+    model.setQuery("别的问题");
+    QVERIFY(QMetaObject::invokeMethod(&model,"appendSemanticResults",Q_ARG(QString,QString("登录失败")),Q_ARG(QString,QString()),Q_ARG(QString,QString()),Q_ARG(bool,false),Q_ARG(QVariantList,hits)));
+    QCOMPARE(model.rowCount(),0);
+    model.setQuery("");QCOMPARE(model.idAt(0),exact);QCOMPARE(model.idAt(1),related);
+ }
  void aiSelectionKeepsOrderAndRejectsMissingOrOversizedText() {
     HistoryModel model(":memory:",nullptr);
     QVERIFY(model.createText("first"));const auto first=model.idAt(0);

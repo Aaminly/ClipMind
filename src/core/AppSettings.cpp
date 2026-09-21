@@ -2,7 +2,7 @@
 #include <QKeySequence>
 static const QVariantMap defaults={
     {"shortcut","Ctrl+Alt+V"},{"stackShortcut","Ctrl+Alt+N"},{"nextBoardShortcut","Ctrl+Right"},{"previousBoardShortcut","Ctrl+Left"},{"quickPasteModifier",int(Qt::ControlModifier)},{"plainModifier",int(Qt::ShiftModifier)},{"theme","system"},{"keepDays",0},{"capturePaused",false},{"plainText",false},
-    {"showDuringSharing",false},{"ignoreConfidential",true},{"ignoreTransient",true},{"linkPreviews",false},{"launchAtLogin",false},{"backgroundCapture",true},{"soundEnabled",false},{"destination","application"},{"excludedApps",QStringList{}},{"pauseUntil",qint64(0)},{"mcpAccess","disabled"}
+    {"showDuringSharing",false},{"ignoreConfidential",true},{"ignoreTransient",true},{"linkPreviews",false},{"launchAtLogin",false},{"backgroundCapture",true},{"soundEnabled",false},{"destination","application"},{"excludedApps",QStringList{}},{"pauseUntil",qint64(0)},{"mcpAccess","disabled"},{"semanticHistory",true}
 };
 static bool valid(const QString& key,const QVariant& value) {
     if(!defaults.contains(key)) return false;

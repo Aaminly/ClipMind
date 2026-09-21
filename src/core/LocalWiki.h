@@ -1,5 +1,6 @@
 #pragma once
 #include "WikiStore.h"
+#include "LocalModels.h"
 #include <QObject>
 #include <QProcess>
 #include <QTimer>
@@ -10,7 +11,8 @@
 
 class LocalWiki : public QObject {
     Q_OBJECT
-    Q_PROPERTY(bool ready READ ready CONSTANT)
+    Q_PROPERTY(bool ready READ ready NOTIFY changed)
+    Q_PROPERTY(LocalModels* models READ modelDownloads CONSTANT)
     Q_PROPERTY(bool busy READ busy NOTIFY changed)
     Q_PROPERTY(QString status READ status NOTIFY changed)
     Q_PROPERTY(QString error READ error NOTIFY changed)
@@ -19,9 +21,10 @@ class LocalWiki : public QObject {
     Q_PROPERTY(QVariantMap draft READ draft NOTIFY draftChanged)
     Q_PROPERTY(QString preferences READ preferences NOTIFY libraryChanged)
 public:
-    LocalWiki(const QString& path,const QString& executable,const QString& models,QObject* parent=nullptr);
+    LocalWiki(const QString& path,const QString& executable,LocalModels* models,QObject* parent=nullptr);
     ~LocalWiki() override;
     bool ready() const;
+    LocalModels* modelDownloads() const {return models;}
     bool busy() const {return phase!=Idle;}
     QString status() const {return message;}
     QString error() const {return problem;}
@@ -53,7 +56,8 @@ private:
     void answer();
     QString systemPrompt() const;
     WikiStore store;
-    QString database,executable,models,message,problem,question;
+    QString database,executable,message,problem,question;
+    LocalModels* models;
     QVariantMap currentDraft;
     QVariantList incoming,matches,indexQueue,indexChunks;
     int indexed=0;

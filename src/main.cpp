@@ -5,6 +5,7 @@
 #include "core/AppSettings.h"
 #include "core/AiClient.h"
 #include "core/LocalWiki.h"
+#include "core/HistoryIntelligence.h"
 #include "platform/DesktopBridge.h"
 #ifdef Q_OS_MACOS
 #include "platform/MacSettings.h"
@@ -141,13 +142,33 @@ int main(int argc,char** argv) {
     }
     AppSettings preferences(directory+"/settings.ini");
     AiClient aiClient(directory+"/ai.json");
+    LocalModels localModels(directory+"/models");
     LocalWiki localWiki(directory+"/wiki.sqlite",QCoreApplication::applicationDirPath()+
 #ifdef Q_OS_WIN
-        "/ClipMindLocalInference.exe",QCoreApplication::applicationDirPath()+"/models"
+        "/ClipMindLocalInference.exe"
 #else
-        "/ClipMindLocalInference",QCoreApplication::applicationDirPath()+"/../Resources/models"
+        "/ClipMindLocalInference"
 #endif
-    );
+        ,&localModels);
+    HistoryIntelligence intelligence(directory+"/history.sqlite",QCoreApplication::applicationDirPath()+
+#ifdef Q_OS_WIN
+        "/ClipMindLocalInference.exe"
+#else
+        "/ClipMindLocalInference"
+#endif
+        ,&localModels);
+    intelligence.setEnabled(preferences.values().value("semanticHistory").toBool());
+    auto intelligenceContext=[&] {intelligence.setContext(history.query(),history.boardId(),history.kindFilter(),history.pinnedOnly());};
+    auto suspendIntelligence=[&] {intelligence.setSuspended(history.paused()||localWiki.busy());};
+    QObject::connect(&history,&HistoryModel::filterChanged,&intelligence,intelligenceContext);
+    QObject::connect(&history,&HistoryModel::contentsChanged,&intelligence,&HistoryIntelligence::historyChanged);
+    QObject::connect(&intelligence,&HistoryIntelligence::resultsReady,&history,&HistoryModel::appendSemanticResults);
+    QObject::connect(&history,&HistoryModel::pausedChanged,&intelligence,suspendIntelligence);
+    QObject::connect(&localWiki,&LocalWiki::changed,&intelligence,suspendIntelligence);
+    QObject::connect(&preferences,&AppSettings::changed,&intelligence,[&] {
+        const bool enabled=preferences.values().value("semanticHistory").toBool();
+        if(enabled!=intelligence.enabled()) {intelligence.setEnabled(enabled);history.refresh(true);}
+    });
     if(smoke && app.arguments().contains("--light")) preferences.setValue("theme","light");
     if(designPreview) preferences.setValue("theme",app.arguments().contains("--dark")?"dark":"light");
     auto applyTheme=[&] {
@@ -158,6 +179,7 @@ int main(int argc,char** argv) {
     applyTheme();
     QObject::connect(&preferences,&AppSettings::changed,&app,applyTheme);
     history.applyPreferences(preferences.values());
+    suspendIntelligence();intelligenceContext();
     QObject::connect(&preferences,&AppSettings::changed,&history,[&] { history.applyPreferences(preferences.values()); });
     QObject::connect(&history,&HistoryModel::pausedChanged,&preferences,[&] {
         if(preferences.values().value("capturePaused").toBool()!=history.paused()) preferences.setValue("capturePaused",history.paused());
@@ -187,6 +209,7 @@ int main(int argc,char** argv) {
 #endif
     engine.rootContext()->setContextProperty("aiClient",&aiClient);
     engine.rootContext()->setContextProperty("localWiki",&localWiki);
+    engine.rootContext()->setContextProperty("historyIntelligence",&intelligence);
     engine.rootContext()->setContextProperty("history",&history);
     engine.rootContext()->setContextProperty("preferences",&preferences);
     engine.rootContext()->setContextProperty("desktop",isolated ? static_cast<QObject*>(nullptr) : &desktop);

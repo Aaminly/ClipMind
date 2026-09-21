@@ -8,6 +8,8 @@ import sys
 
 bundle = pathlib.Path(sys.argv[1]).resolve()
 errors = []
+if list(bundle.rglob('*.gguf')):
+    errors.append('Release bundle must not contain model weights; download them on demand')
 with (bundle / 'Contents/Info.plist').open('rb') as stream:
     info = plistlib.load(stream)
 if info.get('LSMinimumSystemVersion') != '15.0':

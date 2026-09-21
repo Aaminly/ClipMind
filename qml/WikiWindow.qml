@@ -92,11 +92,12 @@ Window {
         Rectangle {Layout.fillHeight:true;implicitWidth:1;color:root.dark?"#414348":"#dddfe4"}
         ColumnLayout {
             Layout.fillWidth:true;Layout.fillHeight:true;spacing:10
+            LocalModelDownload {Layout.fillWidth:true;models:localWiki.models;dark:root.dark}
             RowLayout {
                 Layout.fillWidth:true
-                TextField {id:query;objectName:"wikiQuery";Layout.fillWidth:true;placeholderText:"凭印象找资料，或向个人 Wiki 提问";maximumLength:2000;Accessible.name:"本地知识检索问题";onAccepted:if(!localWiki.busy && !root.dirty) localWiki.search(text,false)}
-                NativeActionButton {text:"检索";enabled:!localWiki.busy && !root.dirty && query.text.trim().length>0;onClicked:localWiki.search(query.text,false)}
-                NativeActionButton {objectName:"wikiAsk";text:"提问";enabled:!localWiki.busy && !root.dirty && query.text.trim().length>0;onClicked:localWiki.search(query.text,true)}
+                TextField {id:query;objectName:"wikiQuery";Layout.fillWidth:true;placeholderText:"凭印象找资料，或向个人 Wiki 提问";maximumLength:2000;Accessible.name:"本地知识检索问题";onAccepted:if(localWiki.ready && !localWiki.busy && !root.dirty) localWiki.search(text,false)}
+                NativeActionButton {text:"检索";enabled:localWiki.ready && !localWiki.busy && !root.dirty && query.text.trim().length>0;onClicked:localWiki.search(query.text,false)}
+                NativeActionButton {objectName:"wikiAsk";text:"提问";enabled:localWiki.ready && !localWiki.busy && !root.dirty && query.text.trim().length>0;onClicked:localWiki.search(query.text,true)}
             }
             ScrollView {
                 contentWidth:availableWidth;ScrollBar.horizontal.policy:ScrollBar.AlwaysOff
@@ -128,7 +129,7 @@ Window {
             RowLayout {
                 Layout.fillWidth:true
                 TextField {id:topic;objectName:"wikiTitle";Layout.fillWidth:true;placeholderText:"主题名称";maximumLength:200;readOnly:localWiki.busy;Accessible.name:"知识页主题";onTextEdited:{root.dirty=true;root.edited=true}}
-                NativeActionButton {objectName:"wikiGenerate";text:localWiki.draft.id?"重新整理":"整理材料";enabled:!localWiki.busy && (localWiki.draft.sources || []).length>0 && topic.text.trim().length>0;onClicked:localWiki.generate(topic.text,body.text)}
+                NativeActionButton {objectName:"wikiGenerate";text:localWiki.draft.id?"重新整理":"整理材料";enabled:localWiki.ready && !localWiki.busy && (localWiki.draft.sources || []).length>0 && topic.text.trim().length>0;onClicked:localWiki.generate(topic.text,body.text)}
             }
             RowLayout {
                 visible:localWiki.draft.pendingSources===true && localWiki.pages.length>0

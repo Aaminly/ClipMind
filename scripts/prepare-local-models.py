@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Build-time only: download revision-pinned models and verify upstream LFS digests."""
+"""Developer inference fixtures only; release packages download models at runtime."""
 import concurrent.futures, hashlib, json, pathlib, shutil, subprocess, urllib.request
 root = pathlib.Path(__file__).resolve().parents[1]
 dest = root / '.cache/local-models'
@@ -12,7 +12,7 @@ def prepare(model):
     path = dest / (model['role'] + '.gguf')
     if not (path.exists() and path.stat().st_size == model['bytes'] and digest(path) == model['sha256']):
         partial = path.with_suffix('.gguf.part')
-        url = f"https://huggingface.co/{model['repository']}/resolve/{model['revision']}/{model['file']}"
+        url = model['downloadUrl']
         subprocess.run(['curl', '--fail', '--location', '--retry', '4', '--continue-at', '-', '--output', str(partial), url], check=True)
         if partial.stat().st_size != model['bytes'] or digest(partial) != model['sha256']:
             raise ValueError(f"Model integrity verification failed: {model['role']}")
