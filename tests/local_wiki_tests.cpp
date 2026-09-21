@@ -6,13 +6,13 @@ class LocalWikiTests:public QObject {
     Q_OBJECT
 private slots:
     void syncRefreshPreservesDraft() {
-        QTemporaryDir dir;LocalWiki wiki(dir.filePath("wiki.sqlite"),"","");
+        QTemporaryDir dir;LocalModels downloads(dir.filePath("models"));LocalWiki wiki(dir.filePath("wiki.sqlite"),"",&downloads);
         QVERIFY(wiki.collect({QVariantMap{{"id","source"},{"title","title"},{"text","unfinished"}}}));
         const auto draft=wiki.draft();QSignalSpy changed(&wiki,&LocalWiki::libraryChanged);
         wiki.refreshFromSync({"remote"});QCOMPARE(changed.count(),1);QCOMPARE(wiki.draft(),draft);
     }
     void selectedSourcesAndPreferencesStayLocal() {
-        QTemporaryDir dir;LocalWiki wiki(dir.filePath("wiki.sqlite"),"","");
+        QTemporaryDir dir;LocalModels downloads(dir.filePath("models"));LocalWiki wiki(dir.filePath("wiki.sqlite"),"",&downloads);
         const QVariantList sources{QVariantMap{{"id","clip1"},{"title","发布资料"},{"text","通过流水线发布服务。"}}};
         QVERIFY(wiki.pages().isEmpty());QVERIFY(wiki.collect(sources));
         QVERIFY(wiki.pages().isEmpty());
@@ -22,16 +22,18 @@ private slots:
         QVERIFY(wiki.saveDraft("发布","修正后的内容 [S1]"));
         QCOMPARE(wiki.revisions(id).size(),2);
         QVERIFY(wiki.restoreRevision(id,1));QCOMPARE(wiki.draft().value("body").toString(),QString("核对后保存的内容 [S1]"));
-        LocalWiki reopened(dir.filePath("wiki.sqlite"),"","");QCOMPARE(reopened.preferences(),QString("先给结论，使用中文。"));
+        LocalWiki reopened(dir.filePath("wiki.sqlite"),"",&downloads);QCOMPARE(reopened.preferences(),QString("先给结论，使用中文。"));
         QVERIFY(!wiki.generate("发布",""));QVERIFY(wiki.error().contains("缺少"));
         QVERIFY(!wiki.collect({}));QCOMPARE(wiki.pages().size(),1);
         QVERIFY(wiki.savePreferences(""));QVERIFY(wiki.preferences().isEmpty());
     }
-    void realBundledModelsRetrieveAndDraft() {
+    void realDownloadedModelsRetrieveAndDraft() {
         const auto models=qEnvironmentVariable("CLIPMIND_LOCAL_MODELS");
         const auto worker=qEnvironmentVariable("CLIPMIND_LOCAL_WORKER");
-        if(models.isEmpty()||worker.isEmpty()) QSKIP("Run explicitly with bundled model/worker paths");
-        QTemporaryDir dir;LocalWiki wiki(dir.filePath("wiki.sqlite"),worker,models);QVERIFY(wiki.ready());
+        if(models.isEmpty()||worker.isEmpty()) QSKIP("Run explicitly with downloaded model/worker paths");
+        QTemporaryDir dir;
+        LocalModels downloads(models);
+        LocalWiki wiki(dir.filePath("wiki.sqlite"),worker,&downloads);QVERIFY(wiki.ready());
         const QVariantList deploy{QVariantMap{{"id","deployment"},{"title","上线流程"},{"text","项目使用 GitHub Actions 自动构建 Docker 镜像，运行测试后发布到服务器。发布失败时回滚到上一个镜像版本。"}}};
         const QVariantList food{QVariantMap{{"id","recipe"},{"title","晚饭"},{"text","番茄炒蛋先炒鸡蛋再炒番茄，最后加少许盐。"}}};
         QVERIFY(wiki.collect(deploy));QVERIFY(wiki.saveDraft("上线流程","发布知识 [S1]"));

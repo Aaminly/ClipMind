@@ -33,6 +33,7 @@ HistoryStore::HistoryStore(const QString& path,bool readOnly) {
     if(!columns.contains("board_id")) migration << "ALTER TABLE clips ADD COLUMN board_id TEXT NOT NULL DEFAULT ''";
     if(!columns.contains("deleted")) migration << "ALTER TABLE clips ADD COLUMN deleted INTEGER NOT NULL DEFAULT 0";
     migration << "DROP INDEX IF EXISTS clips_time" << "DROP INDEX IF EXISTS clips_pin_time"
+              << "CREATE TABLE IF NOT EXISTS clipboard_context(id INTEGER PRIMARY KEY CHECK(id=1),clip_id TEXT NOT NULL)"
               << "CREATE INDEX IF NOT EXISTS clips_hash_time ON clips(hash,deleted,created)"
               << "CREATE TABLE IF NOT EXISTS boards(id TEXT PRIMARY KEY,name TEXT NOT NULL,color TEXT NOT NULL,position INTEGER NOT NULL)"
               << "CREATE TABLE IF NOT EXISTS stack(clip_id TEXT PRIMARY KEY REFERENCES clips(id) ON DELETE CASCADE,position INTEGER NOT NULL)"
@@ -57,13 +58,16 @@ QString HistoryStore::save(Clip c,bool enqueue) {
         if(!enqueue) return true;
         q.prepare("INSERT OR IGNORE INTO stack VALUES(?,(SELECT coalesce(max(position),0)+1 FROM stack))"); q.addBindValue(id); return q.exec();
     };
+    auto rememberCapture=[&](const QString& id) {
+        q.prepare("INSERT OR REPLACE INTO clipboard_context VALUES(1,?)");q.addBindValue(id);return q.exec();
+    };
     q.prepare("SELECT id FROM clips WHERE deleted=0 AND hash=? ORDER BY created DESC,rowid DESC LIMIT 1");
     q.addBindValue(hash);
     if (!q.exec()) return fail();
     if (q.next()) {
         const auto id = q.value(0).toString(); q.finish();
         if (!moveToFront(id)) { db.rollback(); return {}; }
-        if(!addQueue(id)) return fail();
+        if(!addQueue(id) || !rememberCapture(id)) return fail();
         if (!db.commit()) { lastError = db.lastError().text(); db.rollback(); return {}; } return id;
     }
     q.finish(); c.id = QUuid::createUuid().toString(QUuid::WithoutBraces);
@@ -73,7 +77,7 @@ QString HistoryStore::save(Clip c,bool enqueue) {
     if (!q.exec()) return fail();
     q.prepare("INSERT INTO payloads VALUES(?,?)"); q.addBindValue(c.id); q.addBindValue(data);
     if (!q.exec()) return fail();
-    if(!addQueue(c.id)) return fail();
+    if(!addQueue(c.id) || !rememberCapture(c.id)) return fail();
     if (!db.commit()) { lastError = db.lastError().text(); db.rollback(); return {}; } return c.id;
 }
 static Clip readClip(const QSqlQuery& q) {

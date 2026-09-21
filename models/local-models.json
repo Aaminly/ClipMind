@@ -8,6 +8,7 @@
   "models": [
     {
       "role": "generation",
+      "downloadUrl": "https://modelscope.cn/api/v1/models/Qwen/Qwen3-1.7B-GGUF/repo?Revision=dc80e1956e7551cd4aa5309c914e767b69188639&FilePath=Qwen3-1.7B-Q8_0.gguf",
       "repository": "Qwen/Qwen3-1.7B-GGUF",
       "revision": "90862c4b9d2787eaed51d12237eafdfe7c5f6077",
       "file": "Qwen3-1.7B-Q8_0.gguf",
@@ -20,6 +21,7 @@
     },
     {
       "role": "embedding",
+      "downloadUrl": "https://modelscope.cn/api/v1/models/Qwen/Qwen3-Embedding-0.6B-GGUF/repo?Revision=a6804f0dece24ece939f52ffa3316fd650ca1839&FilePath=Qwen3-Embedding-0.6B-Q8_0.gguf",
       "repository": "Qwen/Qwen3-Embedding-0.6B-GGUF",
       "revision": "370f27d7550e0def9b39c1f16d3fbaa13aa67728",
       "file": "Qwen3-Embedding-0.6B-Q8_0.gguf",

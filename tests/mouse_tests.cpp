@@ -21,9 +21,12 @@
 #include "core/AppSettings.h"
 #include "core/AiClient.h"
 #include "core/LocalWiki.h"
+#include "core/HistoryIntelligence.h"
 #include <QTcpServer>
 #include <QTcpSocket>
 #include <QClipboard>
+#include <QCryptographicHash>
+#include <QJsonArray>
 #include "platform/DesktopBridge.h"
 class MouseTests : public QObject {
     Q_OBJECT
@@ -31,7 +34,9 @@ class MouseTests : public QObject {
     std::unique_ptr<HistoryModel> history;
     std::unique_ptr<AppSettings> settings;
     std::unique_ptr<AiClient> ai;
+    std::unique_ptr<LocalModels> localModels;
     std::unique_ptr<LocalWiki> wiki;
+    std::unique_ptr<HistoryIntelligence> intelligence;
     std::unique_ptr<DesktopBridge> desktop;
     std::unique_ptr<QQmlApplicationEngine> engine;
     QQuickWindow* window=nullptr;
@@ -59,16 +64,89 @@ class MouseTests : public QObject {
         QCoreApplication::processEvents();
     }
 private slots:
+    void relatedAreaKeepsCardGeometryInBothThemes() {
+        auto* related=named("relatedClips");QVERIFY(related);
+        const QVariantList records{QVariantMap{{"id","first"},{"title","登录请求"},{"preview","Authorization: Bearer …"},{"sourceApp","VS Code"}},QVariantMap{{"id","second"},{"title","认证处理"},{"preview","检查请求头中的令牌是否已过期"},{"sourceApp","浏览器"}}};
+        related->setProperty("records",records);window->setProperty("relatedSlotReserved",true);
+        QTRY_VERIFY(related->isVisible());QCOMPARE(tile(0)->width(),240.);
+        const auto x=list->x();QVERIFY(x>=270);const auto current=list->property("currentIndex");
+        for(bool dark:{true,false}) {
+            settings->setValue("theme",dark?"dark":"light");
+            qApp->styleHints()->setColorScheme(dark?Qt::ColorScheme::Dark:Qt::ColorScheme::Light);
+            window->setColor(dark?QColor("#252729"):QColor("#f5f5f7"));QTest::qWait(40);
+            QCOMPARE(list->x(),x);QCOMPARE(list->property("currentIndex"),current);
+            if(auto path=qEnvironmentVariable("CLIPBOARD_RELATED_CAPTURE");!path.isEmpty()) QVERIFY(window->grabWindow().save(path+(dark?"-dark.png":"-light.png")));
+        }
+        related->setProperty("records",QVariantList{});QTest::qWait(20);QCOMPARE(list->x(),x);
+    }
+    void modelDownloadProgressAndReadinessInBothThemes() {
+        QTcpServer server;QVERIFY(server.listen(QHostAddress::LocalHost));
+        const QByteArray data(65536,'x');QJsonArray manifest;
+        for(const auto& role:{"generation","embedding"}) manifest.append(QJsonObject{
+            {"role",role},{"bytes",data.size()},
+            {"sha256",QString::fromLatin1(QCryptographicHash::hash(data,QCryptographicHash::Sha256).toHex())},
+            {"downloadUrl",QString("http://127.0.0.1:%1/%2").arg(server.serverPort()).arg(role)}});
+        auto previousModels=std::move(localModels);auto previousWiki=std::move(wiki);
+        localModels=std::make_unique<LocalModels>(temp.filePath("download-ui"),manifest);
+        wiki=std::make_unique<LocalWiki>(temp.filePath("download-ui.sqlite"),QCoreApplication::applicationFilePath(),localModels.get());
+        engine->rootContext()->setContextProperty("localWiki",wiki.get());
+        QVERIFY(QMetaObject::invokeMethod(window,"openWiki",Q_ARG(QVariant,QVariant(QStringList{history->idAt(0)}))));
+        auto* view=window->findChild<QQuickWindow*>("wikiWindow");QVERIFY(view);
+        auto* button=view->findChild<QQuickItem*>("downloadLocalModels");QVERIFY(button);
+        QVERIFY(!localModels->busy());QVERIFY(!server.hasPendingConnections());
+        QVERIFY(QMetaObject::invokeMethod(button,"clicked"));QVERIFY(localModels->busy());
+        auto* percent=view->findChild<QQuickItem*>("localModelPercent");QVERIFY(percent);
+        auto* progress=view->findChild<QQuickItem*>("localModelProgress");QVERIFY(progress);
+        auto* generate=view->findChild<QQuickItem*>("wikiGenerate");QVERIFY(generate);
+        for(int i=0;i<2;i++) {
+            QTRY_VERIFY(server.hasPendingConnections());auto* socket=server.nextPendingConnection();
+            QTRY_VERIFY(socket->bytesAvailable()>0);socket->readAll();
+            socket->write("HTTP/1.1 200 OK\r\nContent-Length: 65536\r\nConnection: close\r\n\r\n"+data.left(32768));socket->flush();
+            QTRY_VERIFY(localModels->progress()>i*50);QVERIFY(percent->isVisible());QVERIFY(progress->isVisible());
+            QCOMPARE(percent->property("text").toString(),QString::number(localModels->progress())+"%");
+            QVERIFY(!generate->isEnabled());QVERIFY(progress->width()>150);
+            for(bool dark:{true,false}) {
+                qApp->styleHints()->setColorScheme(dark?Qt::ColorScheme::Dark:Qt::ColorScheme::Light);
+                view->setProperty("dark",dark);QTest::qWait(40);
+                if(auto path=qEnvironmentVariable("CLIPBOARD_MODEL_CAPTURE");!path.isEmpty()) QVERIFY(view->grabWindow().save(path+(dark?"-dark.png":"-light.png")));
+            }
+            socket->write(data.mid(32768));socket->disconnectFromHost();
+        }
+        QTRY_VERIFY(localModels->ready());QVERIFY(generate->isEnabled());QVERIFY(!button->isVisible());
+        QVERIFY(!percent->isVisible());QVERIFY(!wiki->draft().value("sources").toList().isEmpty());
+    }
+    void wikiExplainsModelDownloadBeforeAiUse() {
+        QVERIFY(QMetaObject::invokeMethod(window,"openWiki",Q_ARG(QVariant,QVariant(QStringList{history->idAt(0)}))));
+        auto* view=window->findChild<QQuickWindow*>("wikiWindow");QVERIFY(view);
+        auto* download=view->findChild<QQuickItem*>("downloadLocalModels");QVERIFY(download);
+        QVERIFY(download->isVisible());QVERIFY(download->isEnabled());
+        auto* generate=view->findChild<QQuickItem*>("wikiGenerate");QVERIFY(generate);QVERIFY(!generate->isEnabled());
+        auto* notice=view->findChild<QQuickItem*>("localModelNotice");QVERIFY(notice);
+        QVERIFY(notice->property("text").toString().contains("检索"));
+        QVERIFY(notice->property("text").toString().contains("2.47"));
+        view->resize(860,620);QTest::qWait(40);
+        auto* body=view->findChild<QQuickItem*>("wikiBody");QVERIFY(body);QVERIFY(body->height()>=120);
+        auto* save=view->findChild<QQuickItem*>("wikiSave");QVERIFY(save);
+        QVERIFY(save->mapToScene(QPointF(0,save->height())).y()<=view->height());
+        for(bool dark:{true,false}) {
+            qApp->styleHints()->setColorScheme(dark?Qt::ColorScheme::Dark:Qt::ColorScheme::Light);
+            view->setProperty("dark",dark);QTest::qWait(40);
+            if(auto path=qEnvironmentVariable("CLIPBOARD_MODEL_CAPTURE");!path.isEmpty()) QVERIFY(view->grabWindow().save(path+(dark?"-idle-dark.png":"-idle-light.png")));
+        }
+    }
     void init() {
         history=std::make_unique<HistoryModel>(":memory:",nullptr);
         for(int i=0;i<30;i++) QVERIFY(history->createText(QString("Mouse test record %1").arg(i)));
         settings=std::make_unique<AppSettings>(temp.filePath("settings.ini"));
         desktop=std::make_unique<DesktopBridge>();
         ai=std::make_unique<AiClient>(temp.filePath("ai.json"));
-        wiki=std::make_unique<LocalWiki>(temp.filePath("wiki.sqlite"),qEnvironmentVariable("CLIPMIND_LOCAL_WORKER"),qEnvironmentVariable("CLIPMIND_LOCAL_MODELS"));
+        localModels=std::make_unique<LocalModels>(temp.filePath("models"));
+        wiki=std::make_unique<LocalWiki>(temp.filePath("wiki.sqlite"),qEnvironmentVariable("CLIPMIND_LOCAL_WORKER"),localModels.get());
+        intelligence=std::make_unique<HistoryIntelligence>(temp.filePath("history.sqlite"),"",localModels.get());
         engine=std::make_unique<QQmlApplicationEngine>();
         engine->rootContext()->setContextProperty("aiClient",ai.get());
         engine->rootContext()->setContextProperty("localWiki",wiki.get());
+        engine->rootContext()->setContextProperty("historyIntelligence",intelligence.get());
         engine->rootContext()->setContextProperty("systemUiFont",QFontDatabase::systemFont(QFontDatabase::GeneralFont));
         engine->rootContext()->setContextProperty("history",history.get());
         engine->rootContext()->setContextProperty("preferences",settings.get());
@@ -81,7 +159,7 @@ private slots:
         list=window->findChild<QQuickItem*>("historyList"); QVERIFY(list);
         QTRY_VERIFY(tile(2)); QTest::qWait(30);
     }
-    void cleanup() {engine.reset();wiki.reset();ai.reset();settings.reset();history.reset();desktop.reset();}
+    void cleanup() {engine.reset();intelligence.reset();wiki.reset();localModels.reset();ai.reset();settings.reset();history.reset();desktop.reset();}
     void statusToastMatchesTheme() {
         for(const auto& theme:{QString("dark"),QString("light")}) {
             QVERIFY(settings->setValue("theme",theme));
@@ -1081,7 +1159,10 @@ private slots:
             if(auto* quick=qobject_cast<QQuickWindow*>(candidate); quick && quick->isVisible()) pending.append(quick->contentItem());
         while(!pending.isEmpty()) {
             auto* item=pending.takeLast();pending.append(item->childItems());
-            if(item->property("text").toString()=="OK" && item->inherits("QQuickAbstractButton")) confirm=item;
+            if(item->inherits("QQuickAbstractButton")) {
+                QQmlExpression accepts(qmlContext(view),item,"DialogButtonBox.buttonRole === DialogButtonBox.AcceptRole");
+                if(accepts.evaluate().toBool()) confirm=item;
+            }
         }
         QVERIFY(confirm);
         QTest::mouseClick(confirm->window(),Qt::LeftButton,Qt::NoModifier,confirm->mapToScene(QPointF(confirm->width()/2,confirm->height()/2)).toPoint());

@@ -22,7 +22,7 @@ void HistoryModel::refreshFromSync(const QStringList& ids,bool changedBoards) {
             if(!exists){activeBoard.clear();emit filterChanged();}}
         emit boardsChanged();
     }
-    refresh();emit queueChanged();
+    refresh(!ids.isEmpty());emit queueChanged();
 }
 HistoryModel::HistoryModel(const QString& path, DesktopBridge* d, QObject* parent): QAbstractListModel(parent), store(path), desktop(d) {
     capturePool.setMaxThreadCount(1);
@@ -30,7 +30,7 @@ HistoryModel::HistoryModel(const QString& path, DesktopBridge* d, QObject* paren
     if(desktop) {
         connect(desktop,&DesktopBridge::previewRotateRequested,this,[this](const QString& id,int turns) {
             if(!store.rotateImage(id,turns)) {setStatus(store.error());desktop->finishPreviewEdit(store.error());return;}
-            desktop->finishPreviewEdit();imageVersions[id]++;refresh();
+            desktop->finishPreviewEdit();imageVersions[id]++;refresh(true);
             for(int row=0;row<rows.size();row++) if(rows[row].id==id) emit dataChanged(index(row),index(row),{ImageVersion});
             setStatus("已保存修改");
         });
@@ -74,7 +74,7 @@ void HistoryModel::fetchMore(const QModelIndex& parent) {
     auto next=store.search(filter,pins,rows.size(),100,activeBoard,activeKind); more=next.size()==100;
     if(!store.error().isEmpty()) setStatus(store.error());
     if(next.isEmpty()) return;
-    beginInsertRows({},rows.size(),rows.size()+next.size()-1); rows+=next; endInsertRows();
+    beginInsertRows({},rows.size(),rows.size()+next.size()-1); rows+=next; endInsertRows();applySemanticResults();
 }
 void HistoryModel::setQuery(const QString& value) { if(filter==value) return; filter=value; clearDisplayedRows(); emit filterChanged(); refresh(); }
 void HistoryModel::setPinnedOnly(bool value) { if(pins==value) return; pins=value; clearDisplayedRows(); emit filterChanged(); refresh(); }
@@ -83,14 +83,14 @@ void HistoryModel::capture(const Clip& clip) {
     if(stopped) return;
     auto c=clip; if(c.created==0) c.created=QDateTime::currentMSecsSinceEpoch();
     // In-memory SQLite connections are isolated; deterministic model tests use that backend.
-    if(store.path()==":memory:") {const auto id=store.save(c,recordingStack); if(id.isEmpty()) setStatus(store.error()); else {emit queueChanged(); refresh(); emit itemCaptured(); requestLinkPreview(id,c);} return;}
+    if(store.path()==":memory:") {const auto id=store.save(c,recordingStack); if(id.isEmpty()) setStatus(store.error()); else {emit queueChanged(); refresh(true); emit itemCaptured(); requestLinkPreview(id,c);} return;}
     qint64 bytes=0; for(const auto& part:c.parts) for(const auto& value:part) bytes+=value.size();
     if(pendingWrites>=32 || pendingBytes+bytes>128*1024*1024) {setStatus("写入队列已满，本次复制未保存；请稍后重试"); return;}
     ++pendingWrites; pendingBytes+=bytes;
     auto* watcher=new QFutureWatcher<QPair<QString,QString>>(this);
     connect(watcher,&QFutureWatcherBase::finished,this,[this,watcher,bytes,c] {
         auto result=watcher->result(); watcher->deleteLater(); --pendingWrites; pendingBytes-=bytes;
-        if(result.first.isEmpty()) setStatus(result.second); else {emit queueChanged(); refresh(); emit itemCaptured(); requestLinkPreview(result.first,c);}
+        if(result.first.isEmpty()) setStatus(result.second); else {emit queueChanged(); refresh(true); emit itemCaptured(); requestLinkPreview(result.first,c);}
     });
     const auto path=store.path(); const bool stack=recordingStack;
     watcher->setFuture(QtConcurrent::run(&capturePool,[path,c,stack] {
@@ -98,11 +98,32 @@ void HistoryModel::capture(const Clip& clip) {
     }));
 }
 void HistoryModel::setStatus(const QString& value) { message=value; emit statusChanged(); }
-void HistoryModel::refresh() {
+void HistoryModel::refresh(bool contentChanged) {
+    if(contentChanged) {semanticHits.clear();emit contentsChanged();}
     if(store.path()!=":memory:") {++searchRevision; searchPage(0); return;}
     auto next=store.search(filter,pins,0,100,activeBoard,activeKind);
     if(!store.error().isEmpty()) setStatus(store.error());
-    updateRows(next); more=rows.size()==100; emit totalChanged();
+    updateRows(next); more=rows.size()==100; emit totalChanged();applySemanticResults();
+}
+void HistoryModel::appendSemanticResults(const QString& query,const QString& board,const QString& kind,bool pinned,const QVariantList& hits) {
+    if(query.isEmpty() || query!=filter || board!=activeBoard || kind!=activeKind || pinned!=pins) return;
+    semanticHits=hits;applySemanticResults();
+}
+void HistoryModel::applySemanticResults() {
+    // Keep every exact match ahead of semantic suggestions, including paginated matches.
+    if(filter.isEmpty() || searchBusy || more || semanticHits.isEmpty()) return;
+    QSet<QString> ids;for(const auto& c:rows) ids.insert(c.id);
+    QVector<Clip> added;
+    for(const auto& item:semanticHits) {
+        const auto hit=item.toMap();Clip c;c.id=hit.value("id").toString();
+        if(c.id.isEmpty() || ids.contains(c.id)) continue;
+        ids.insert(c.id);c.title=hit.value("title").toString();c.text=hit.value("preview").toString().left(1200);
+        c.source=hit.value("sourceApp").toString();c.sourceId=hit.value("sourceId").toString();c.kind=hit.value("kind").toString();
+        c.created=hit.value("created").toLongLong();c.pinned=hit.value("pinned").toBool();c.boardId=activeBoard;
+        added.append(c);if(added.size()==12) break;
+    }
+    if(added.isEmpty()) return;
+    beginInsertRows({},rows.size(),rows.size()+added.size()-1);rows+=added;endInsertRows();emit semanticResultsAdded();
 }
 QString HistoryModel::kindAt(int index) const {return index>=0 && index<rows.size()?rows[index].kind:QString();}
 QString HistoryModel::idAt(int index) const { return index>=0 && index<rows.size()?rows[index].id:QString(); }
@@ -113,17 +134,17 @@ bool HistoryModel::createText(const QString& text,const QString& html) {
     c.kind=classifyText(text); c.created=QDateTime::currentMSecsSinceEpoch(); c.parts={{{"text/plain",text.toUtf8()}}};
     if(!html.isEmpty()) c.parts[0]["text/html"]=html.toUtf8();
     if(store.save(c).isEmpty()) { setStatus(store.error()); return false; }
-    refresh(); setStatus("已保存文本"); return true;
+    refresh(true); setStatus("已保存文本"); return true;
 }
 bool HistoryModel::togglePin(const QString& id) {
     auto c=store.get(id); if(c.id.isEmpty() || !store.setPinned(id,!c.pinned)) { setStatus(store.error().isEmpty()?"记录不存在":store.error()); return false; }
-    refresh(); return true;
+    refresh(true); return true;
 }
 bool HistoryModel::removeItem(const QString& id) {return removeItems({id});}
 bool HistoryModel::removeItems(const QStringList& ids) {
     if(!store.setDeleted(ids,true)) {setStatus(store.error()); return false;}
     deletedIds.append(ids); emit undoChanged();
-    emit queueChanged(); refresh(); setStatus(QString("已删除 %1 条 · %2 撤销").arg(ids.size()).arg(QKeySequence("Ctrl+Z").toString(QKeySequence::NativeText))); return true;
+    emit queueChanged(); refresh(true); setStatus(QString("已删除 %1 条 · %2 撤销").arg(ids.size()).arg(QKeySequence("Ctrl+Z").toString(QKeySequence::NativeText))); return true;
 }
 bool HistoryModel::reorderBoards(const QStringList& ids) {
     if(!store.reorderBoards(ids)) {setStatus(store.error()); return false;} emit boardsChanged(); return true;
@@ -168,7 +189,7 @@ void HistoryModel::applyPreferences(const QVariantMap& values) {
     setPaused(values.value("capturePaused").toBool());
     if(desktop) {desktop->setExcludedApps(values.value("excludedApps").toStringList()); desktop->setContentFilters(values.value("ignoreConfidential",true).toBool(),values.value("ignoreTransient",true).toBool());}
     int days=values.value("keepDays").toInt();
-    if(days>0) { int removed=store.expireBefore(QDateTime::currentMSecsSinceEpoch()-qint64(days)*86400000); if(removed<0) setStatus(store.error()); else if(removed>0) refresh(); }
+    if(days>0) { int removed=store.expireBefore(QDateTime::currentMSecsSinceEpoch()-qint64(days)*86400000); if(removed<0) setStatus(store.error()); else if(removed>0) refresh(true); }
 }
 void HistoryModel::enqueue(const QString& id) {if(!store.queueAction("add",id)) setStatus(store.error()); else emit queueChanged();}
 void HistoryModel::reverseQueue() {if(!store.queueAction("reverse")) setStatus(store.error()); else emit queueChanged();}
@@ -190,29 +211,29 @@ bool HistoryModel::renameBoard(const QString& id,const QString& name,const QStri
 }
 bool HistoryModel::deleteBoard(const QString& id) {
     if(!store.deleteBoard(id)) { setStatus(store.error()); return false; }
-    if(activeBoard==id) { activeBoard.clear(); emit filterChanged(); } emit boardsChanged(); refresh(); return true;
+    if(activeBoard==id) { activeBoard.clear(); emit filterChanged(); } emit boardsChanged(); refresh(true); return true;
 }
 bool HistoryModel::moveItemsToBoard(const QStringList& ids,const QString& board) {
     if(!store.moveItemsToBoard(ids,board)) {setStatus(store.error()); return false;}
-    refresh(); return true;
+    refresh(true); return true;
 }
 bool HistoryModel::moveToBoard(const QString& id,const QString& board) {
     if(!store.moveToBoard(id,board)) { setStatus(store.error().isEmpty()?"收藏夹或记录不存在":store.error()); return false; }
-    refresh(); return true;
+    refresh(true); return true;
 }
 bool HistoryModel::renameItem(const QString& id,const QString& title) {
     if(!store.renameItem(id,title)) {setStatus(store.error()); return false;}
-    if(!filter.isEmpty()) refresh();
+    if(!filter.isEmpty()) refresh(true);
     else for(int row=0;row<rows.size();row++) if(rows[row].id==id) {rows[row].title=title.trimmed(); emit dataChanged(index(row),index(row),{Title}); break;}
     return true;
 }
 bool HistoryModel::editText(const QString& id,const QString& text,const QString& html) {
-    if(!store.updateText(id,text,html)) { setStatus(store.error()); return false; } refresh(); setStatus("已保存修改"); return true;
+    if(!store.updateText(id,text,html)) { setStatus(store.error()); return false; } refresh(true); setStatus("已保存修改"); return true;
 }
 bool HistoryModel::undoDelete() {
     if(deletedIds.isEmpty()) return false;
     if(!store.setDeleted(deletedIds.last(),false)) { setStatus(store.error()); return false; }
-    deletedIds.removeLast(); emit undoChanged(); refresh(); setStatus("已恢复记录"); return true;
+    deletedIds.removeLast(); emit undoChanged(); refresh(true); setStatus("已恢复记录"); return true;
 }
 bool HistoryModel::exportFile(const QUrl& url) {
     if(!url.isLocalFile()) { setStatus("请选择本地文件"); return false; }
@@ -227,7 +248,7 @@ bool HistoryModel::importFile(const QUrl& url) {
     if(!file.open(QIODevice::ReadOnly)) {setStatus(file.errorString()); return false;}
     if(file.size()>256*1024*1024) {setStatus("归档超过 256 MiB 导入限制"); return false;}
     int added=store.importArchive(file.readAll()); if(added<0) {setStatus(store.error()); return false;}
-    emit boardsChanged(); refresh(); setStatus(QString("已导入 %1 条记录").arg(added)); return true;
+    emit boardsChanged(); refresh(true); setStatus(QString("已导入 %1 条记录").arg(added)); return true;
 }
 
 QString HistoryModel::editorHtml(const QString& id) {
@@ -245,7 +266,7 @@ void HistoryModel::recognizeText(const QString& id) {
         if(!result.second.isEmpty()) {setStatus(result.second); return;}
         if(result.first.isEmpty()) {setStatus("没有识别到文字"); return;}
         if(!store.setRecognizedText(id,result.first)) {setStatus(store.error().isEmpty()?"原图片已删除，识别结果未保存":store.error()); return;}
-        refresh(); emit recognized(result.first); setStatus("识别完成，文字已加入搜索索引");
+        refresh(true); emit recognized(result.first); setStatus("识别完成，文字已加入搜索索引");
     });
     const auto path=store.path();
     watcher->setFuture(QtConcurrent::run([path,id]()->QPair<QString,QString> {
@@ -280,8 +301,8 @@ bool HistoryModel::importDropToBoard(const QString& text,const QList<QUrl>& urls
     auto clip=fromMime(mime); if(clip.parts.isEmpty()) {setStatus("没有可导入的内容"); return false;}
     clip.source="拖入内容"; clip.created=QDateTime::currentMSecsSinceEpoch();
     auto id=store.save(clip); if(id.isEmpty()) {setStatus(store.error()); return false;}
-    if(!board.isEmpty() && !store.moveToBoard(id,board)) {setStatus(store.error()); refresh(); return false;}
-    refresh(); return true;
+    if(!board.isEmpty() && !store.moveToBoard(id,board)) {setStatus(store.error()); refresh(true); return false;}
+    refresh(true); return true;
 }
 
 void HistoryModel::searchPage(int offset) {
@@ -301,7 +322,7 @@ void HistoryModel::searchPage(int offset) {
             }
         }
         if(searchPending || revision!=searchRevision) {searchPending=false; searchPage(0);}
-        else emit loadingChanged();
+        else {applySemanticResults();emit loadingChanged();}
     });
     const auto path=store.path(), query=filter, board=activeBoard, kind=activeKind; const bool pinned=pins;
     watcher->setFuture(QtConcurrent::run([path,query,board,kind,pinned,offset] {
@@ -311,7 +332,7 @@ void HistoryModel::searchPage(int offset) {
 
 void HistoryModel::setStackRecording(bool value) {if(!store.setStackRecording(value)) {setStatus(store.error()); return;} recordingStack=value; emit queueChanged();}
 
-void HistoryModel::clearDisplayedRows() {beginResetModel(); rows.clear(); more=false; endResetModel(); emit totalChanged();}
+void HistoryModel::clearDisplayedRows() {semanticHits.clear();beginResetModel(); rows.clear(); more=false; endResetModel(); emit totalChanged();}
 
 Clip HistoryModel::selectedClip(const QStringList& ids) {
     if(ids.isEmpty()) {setStatus("请选择记录"); return {};}
@@ -361,7 +382,7 @@ bool HistoryModel::clearHistory() {
     if(pendingWrites) {setStatus("正在保存剪贴板，请稍后再清理"); return false;}
     const auto removed=store.clearUnpinned();
     if(removed<0) {setStatus(store.error()); return false;}
-    deletedIds.clear(); emit undoChanged(); emit queueChanged(); refresh(); setStatus(QString("已清理 %1 条历史记录，收藏内容已保留").arg(removed)); return true;
+    deletedIds.clear(); emit undoChanged(); emit queueChanged(); refresh(true); setStatus(QString("已清理 %1 条历史记录，收藏内容已保留").arg(removed)); return true;
 }
 
 void HistoryModel::requestLinkPreview(const QString& id,const Clip& clip) {
@@ -390,7 +411,7 @@ void HistoryModel::requestLinkPreview(const QString& id,const Clip& clip) {
         const auto text=QTextDocumentFragment::fromHtml(match.captured(1)).toPlainText().simplified().left(200);
         const auto current=store.get(id);
         if(!text.isEmpty() && !current.id.isEmpty() && current.title==original) {
-            if(!store.renameItem(id,text)) setStatus(store.error());else refresh();
+            if(!store.renameItem(id,text)) setStatus(store.error());else refresh(true);
         }
     });
 }
@@ -420,7 +441,7 @@ void HistoryModel::updateRows(const QVector<Clip>& next) {
 
 bool HistoryModel::moveToFront(const QString& id) {
     if(!store.moveToFront(id)) {setStatus("更新最近使用顺序失败："+store.error());return false;}
-    refresh();return true;
+    refresh(true);return true;
 }
 
 bool HistoryModel::showPreview(const QString& id,QWindow* window,const QRectF& anchor,bool dark) {

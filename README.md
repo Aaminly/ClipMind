@@ -26,7 +26,7 @@ uvx --from aqtinstall aqt install-qt mac desktop 6.11.2 clang_64 -O .cache/Qt --
 
 脚本使用官方 Qt 6.11.2 SDK（可通过 `QT_ROOT` 指定），在独立的 `build-macos-arm64/` 中构建。不要使用本机 Homebrew 的 Qt 作为发布依赖：其中的二进制可能要求构建机的系统版本，仅降低应用的 deployment target 无法修复。
 
-脚本构建、测试、部署 Qt 运行库，检查包内所有 Mach-O 的 arm64 架构、最低系统版本及外部依赖，并进行 ad-hoc 签名，输出 `dist/ClipMind-0.1-macOS15-arm64.dmg`。可单独运行 `python3 tests/macos_bundle_check.py dist/ClipMind.app` 复查。发布前仍需在 macOS 15.6.1 和 26 实机验证启动、剪贴板、快捷键、设置及深浅主题。正式证书、公证、自动更新尚未接入。
+脚本构建、测试、部署 Qt 运行库，检查包内所有 Mach-O 的 arm64 架构、最低系统版本及外部依赖，确认不含 GGUF 模型，再进行 ad-hoc 签名，输出 `dist/ClipMind-0.1-macOS15-arm64-online-models.dmg`。可单独运行 `python3 tests/macos_bundle_check.py dist/ClipMind.app` 复查。发布前仍需在 macOS 15.6.1 和 26 实机验证启动、剪贴板、快捷键、设置及深浅主题。正式证书、公证、自动更新尚未接入。
 
 Windows 安装 Visual Studio C++ 桌面工具、CMake、Ninja、匹配架构的 Qt 6.8+ MSVC 套件，包含 Quick Controls、SVG、Image Formats。开发者 PowerShell 设置 Qt 的 `CMAKE_PREFIX_PATH` 并将 Qt bin 加入 PATH：
 
@@ -55,17 +55,29 @@ ctest --test-dir build --output-on-failure
 
 当前已用本地 HTTP 服务和 macOS 原生窗口验证生成、编辑、复制、收藏及设置流程。真实模型服务的兼容性、生成质量，以及辅助功能授权后的目标应用粘贴仍需使用实际服务与目标应用验证；Windows 凭据存储和界面尚未在 Windows 实机验收。
 
+## 无感本地检索
+
+本地 embedding 模型就绪后，后台分批理解已有和新复制的文本，直接增强原搜索框：关键词结果优先，全部关键词分页之后追加最多 12 条语义结果，支持用另一种说法或语言找记录。结果仍粘贴原文。打开面板时，如有足够相关的已索引记录，左侧显示最多 3 条与最近复制内容相关的记录；本次打开期间不重新排序，双击或回车走原有粘贴流程。删除、编辑和筛选会移除失效推荐。
+
+「更多 → 本地语义检索」可查看进度、关闭后台分析或打开模型下载。模型下载由用户主动启动；处理在本机完成，不上传历史、不修改原文。暂停捕获或 Wiki 正在推理时暂停语义任务，前台搜索优先。尚未完成索引的内容仍可关键词检索。
+
+索引保存于历史数据库，文本分块、每批最多 8 块；模型加载、索引和向量扫描在后台执行，启动至少延后 3 秒。当前使用 SQLite 线性扫描，一万条 1024 维向量的本机扫描实测约 92–100 ms（不含模型加载与查询向量生成，不能代表完整搜索延迟）。本阶段不包含隐式习惯学习或自动改写。
+
 ## 本地个人 Wiki
 
-选中记录 → 右键「加入本地 Wiki…」→「整理材料」→ 核对正文和来源 →「保存知识页」。更多菜单的「个人 Wiki…」打开知识库，可按语义检索、提问、补充已有页面或载入历史版本。模型输出先作为草稿，保存后才写入本机 `wiki.sqlite`；原始剪贴板不变。仅索引主动收录的来源，当前不包含全历史语义搜索。
+选中记录 → 右键「加入本地 Wiki…」→「整理材料」→ 核对正文和来源 →「保存知识页」。更多菜单的「个人 Wiki…」打开知识库，可按语义检索、提问、补充已有页面或载入历史版本。模型输出先作为草稿，保存后才写入本机 `wiki.sqlite`；原始剪贴板不变。Wiki 仅索引主动收录的来源；剪贴板全历史检索独立使用下述本地语义索引。
 
 左侧「偏好记忆」可保存、修改或清空表达习惯，后续整理和问答使用这些明确偏好；不会隐式推断用户特征或训练模型权重。知识来源、版本和偏好不包含在现有 `.aiclip` 归档中。
 
-macOS 完整构建脚本在构建阶段下载并校验固定版本 Qwen3-1.7B 与 Qwen3-Embedding-0.6B Q8 模型（合计约 2.47 GB），随包附带许可证。Wiki 运行无需 API 密钥，不下载模型、不访问网络、不监听端口。首次调用加载模型，每次完成或取消后退出推理子进程；增量索引只处理变更来源。小知识库使用 SQLite 向量扫描，大规模向量索引尚未实现。
+安装包仅附带本地推理程序、固定版本模型清单及许可证，不预装模型。在个人 Wiki 中会明确提示「检索、提问和整理材料需要下载模型」。用户点击「下载模型」后，从国内魔搭 ModelScope 的 Qwen 官方仓库一次下载 Qwen3-1.7B 与 Qwen3-Embedding-0.6B Q8 两个模型（合计约 2.47 GB），显示总百分比；启动应用和打开窗口均不会自动下载。普通剪贴板、知识页手动编辑及云端 API 功能不受影响。
+
+下载流式写入用户数据目录的 `models/`，按固定大小与 SHA-256 校验后才启用本地 AI；文件名包含内容校验值，更新应用不会重复下载已完成的同版本模型。支持取消和手动重试，取消时删除当前未完成文件、保留已完成模型，不自动切换下载源。完成下载后本地处理无需 API 密钥、不上传资料、不监听端口。首次调用加载模型，每次完成或取消后退出推理子进程；增量索引只处理变更来源。小知识库使用 SQLite 向量扫描，大规模向量索引尚未实现。
+
+下载器回归：`ctest --test-dir build-macos-arm64 -R local_models --output-on-failure`。真实下载验收：设置 `CLIPMIND_DOWNLOAD_SMOKE_DIR` 为测试目录、`QTEST_FUNCTION_TIMEOUT=900000` 后运行 `build-macos-arm64/local_models_tests realModelScopeDownload`（首次会下载约 2.47 GB；延长 Qt Test 默认的 5 分钟测试上限）。
 
 每次收录最多 20 条 / 64 KiB；生成上下文最多 8192 token，超限明确报错，不截断来源。缺少或错误的引用会报错；带引用仍需核对事实。Windows 推理 CPU 路径尚未实机验证。
 
-真实模型检查：`python3 tests/local_inference_smoke.py build/ClipMindLocalInference .cache/local-models`；控制器端到端检查需设置 `CLIPMIND_LOCAL_MODELS` 和 `CLIPMIND_LOCAL_WORKER` 的绝对路径后运行 `build/local_wiki_tests`。
+推理协议检查仍可使用开发用模型：`python3 tests/local_inference_smoke.py build/ClipMindLocalInference .cache/local-models`。控制器端到端检查需将 `CLIPMIND_LOCAL_MODELS` 指向上述下载器生成的模型目录（文件名含 SHA-256），将 `CLIPMIND_LOCAL_WORKER` 指向推理程序，再运行 `build-macos-arm64/local_wiki_tests realDownloadedModelsRetrieveAndDraft`。
 
 ## MCP
 

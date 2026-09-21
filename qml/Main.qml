@@ -75,6 +75,7 @@ ApplicationWindow {
     }
     readonly property bool searching: search.activeFocus || search.text.length>0
     property bool pendingSearchPaste: false
+    property bool relatedSlotReserved: false
     readonly property bool quickPasteHeld: visible && !panelClosing && desktop && Boolean(desktop.keyboardModifiers & preferences.values.quickPasteModifier)
     Component.onCompleted: if(desktop) desktop.trackKeyboardModifiers(root)
     signal quickPasteRequested(int index,bool plain)
@@ -90,6 +91,7 @@ ApplicationWindow {
     }
     function pasteSearchResult() {
         if(!pendingSearchPaste || history.loading || history.query!==search.text) return
+        if(!history.idAt(0) && historyIntelligence.searching) return
         pendingSearchPaste=false
         const id=history.idAt(0); if(id) history.paste(id)
     }
@@ -152,7 +154,12 @@ ApplicationWindow {
         if(previewOpened) { desktop.closePreview();return }
         updatePreview(id)
     }
-    onVisibleChanged: if(!visible) { boardTabs.finishEditing(); pendingSearchPaste=false; if(desktop) desktop.closePreview() }
+    onVisibleChanged: {
+        historyIntelligence.panelVisible=visible
+        if(visible) relatedSlotReserved=historyIntelligence.related.length>0
+        else {boardTabs.finishEditing();pendingSearchPaste=false;if(desktop) desktop.closePreview()}
+    }
+    Connections {target:historyIntelligence;function onChanged() {root.pasteSearchResult()}}
     onClosing: function(close) { close.accepted = false; dismissPanel() }
     Shortcut { sequence: "Escape"; enabled: !boardTabs.editingId; onActivated: { root.pendingSearchPaste=false; if(previewOpened) desktop.closePreview(); else if(searching) { search.text=""; cards.forceActiveFocus() } else root.dismissPanel() } }
     Shortcut { sequences: [StandardKey.Find]; onActivated: root.openSearch() }
@@ -253,9 +260,15 @@ ApplicationWindow {
             Rectangle { anchors.bottom: parent.bottom; x: 8*root.designScale; width: parent.width-16*root.designScale; height: 1; color: root.dark ? "#10ffffff" : "#2435404e" }
             Rectangle { visible: history.paused; width: 6; height: 6; radius: 3; color: "#ffbc4a"; x: 18; anchors.verticalCenter: parent.verticalCenter; Accessible.name: "已暂停记录" }
         }
+        RelatedClips {
+            id:relatedClips;records:historyIntelligence.related;dark:root.dark
+            visible:root.relatedSlotReserved && search.text.length===0
+            x:12;y:toolbar.height+12;width:240;height:240
+            onPasteRequested:function(clipId) {history.paste(clipId)}
+        }
         ListView {
             id: cards; objectName: "historyList"
-            anchors { top: toolbar.bottom; bottom: parent.bottom; left: parent.left; right: parent.right; leftMargin: 12; rightMargin: 12; topMargin: 12; bottomMargin: 12 }
+            anchors { top: toolbar.bottom; bottom: parent.bottom; left: parent.left; right: parent.right; leftMargin: relatedClips.visible?276:12; rightMargin: 12; topMargin: 12; bottomMargin: 12 }
             orientation: ListView.Horizontal; model: history; spacing: 24; clip: true
             boundsBehavior: Flickable.StopAtBounds; reuseItems: true; cacheBuffer: 440
             highlightMoveDuration: 0; keyNavigationEnabled: true
@@ -311,7 +324,7 @@ ApplicationWindow {
             }
             Column {
                 anchors.centerIn: parent; spacing: 8; visible: cards.count===0
-                Text { anchors.horizontalCenter: parent.horizontalCenter; text: history.loading ? "正在搜索…" : history.query ? "没有找到匹配内容" : history.pinnedOnly || history.boardId ? "把常用内容收藏在这里" : "复制一次，随时找回"; font.pixelSize: 18; color: root.ink }
+                Text { anchors.horizontalCenter: parent.horizontalCenter; text: history.loading || historyIntelligence.searching ? "正在搜索…" : history.query ? "没有找到匹配内容" : history.pinnedOnly || history.boardId ? "把常用内容收藏在这里" : "复制一次，随时找回"; font.pixelSize: 18; color: root.ink }
                 Text { anchors.horizontalCenter: parent.horizontalCenter; text: history.paused ? "记录已暂停" : "文本、图片、链接和文件"; font.pixelSize: 12; color: root.muted }
             }
         }
@@ -346,6 +359,10 @@ ApplicationWindow {
         function onTotalChanged() { root.selection=[]; cards.currentIndex=history.idAt(0) ? 0 : -1 }
         function onFilterChanged() { root.pendingSearchPaste=false }
         function onLoadingChanged() { root.pasteSearchResult() }
+        function onSemanticResultsAdded() {
+            if(cards.currentIndex<0 && history.idAt(0)) cards.currentIndex=0
+            root.pasteSearchResult()
+        }
         function onRecognized(text) { preview.imageSource=""; preview.loadText(text); preview.show(); preview.raise(); preview.requestActivate() }
         function onStatusChanged() { toast.visible=history.status.length>0; toastTimer.restart() }
     }
@@ -401,6 +418,12 @@ ApplicationWindow {
         MenuItem { text: "暂停一小时"; onTriggered: { preferences.setValue("pauseUntil",Date.now()+3600000); history.paused=true } }
         MenuItem { text: "设置…"; onTriggered: root.openSettings() }
         MenuItem { objectName: "wikiBrowseAction"; text: "个人 Wiki…"; onTriggered: root.openWiki([]) }
+        Menu {
+            title:"本地语义检索";popupType:Popup.Native
+            MenuItem {text:"后台分析与相关推荐";checkable:true;checked:preferences.values.semanticHistory;onTriggered:preferences.setValue("semanticHistory",!preferences.values.semanticHistory)}
+            MenuItem {text:historyIntelligence.status || "在本机处理已记录的内容";enabled:false}
+            MenuItem {text:"本地模型…";onTriggered:root.openWiki([])}
+        }
         MenuItem { text: "撤销删除"; enabled: history.canUndo; onTriggered: history.undoDelete() }
         Menu {
         popupType: Popup.Native
