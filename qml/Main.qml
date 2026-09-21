@@ -259,7 +259,7 @@ ApplicationWindow {
             orientation: ListView.Horizontal; model: history; spacing: 24; clip: true
             boundsBehavior: Flickable.StopAtBounds; reuseItems: true; cacheBuffer: 440
             highlightMoveDuration: 0; keyNavigationEnabled: true
-            onCurrentIndexChanged: if(root.previewOpened) Qt.callLater(()=> { if(root.previewOpened) root.updatePreview() })
+            onCurrentIndexChanged: if(root.previewOpened) desktop.closePreview()
             WheelHandler {
                 target: null
                 acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad

@@ -120,6 +120,29 @@ add_test(NAME ai COMMAND ai_tests)
 include(cmake/LocalInference.cmake)
 add_dependencies(AIClipboard clipboard_local_inference)
 add_custom_command(TARGET AIClipboard POST_BUILD COMMAND ${CMAKE_COMMAND} -E copy "$<TARGET_FILE:clipboard_local_inference>" "$<TARGET_FILE_DIR:AIClipboard>/ClipMindLocalInference${CMAKE_EXECUTABLE_SUFFIX}")
+if(APPLE)
+    set(CLIPMIND_CODESIGN_IDENTITY "" CACHE STRING "SHA-1 of the fixed development signing certificate")
+    if(CLIPMIND_CODESIGN_IDENTITY)
+        string(LENGTH "${CLIPMIND_CODESIGN_IDENTITY}" identity_length)
+        if(NOT identity_length EQUAL 40 OR NOT CLIPMIND_CODESIGN_IDENTITY MATCHES "^[0-9a-fA-F]+$")
+            message(FATAL_ERROR "CLIPMIND_CODESIGN_IDENTITY must be a certificate SHA-1 from security find-identity -v -p codesigning; ad-hoc signing is not supported here")
+        endif()
+        execute_process(COMMAND /usr/bin/security find-identity -v -p codesigning
+            OUTPUT_VARIABLE signing_identities COMMAND_ERROR_IS_FATAL ANY)
+        string(TOUPPER "${CLIPMIND_CODESIGN_IDENTITY}" CLIPMIND_CODESIGN_IDENTITY)
+        if(NOT signing_identities MATCHES "${CLIPMIND_CODESIGN_IDENTITY}")
+            message(FATAL_ERROR "The configured ClipMind signing certificate is unavailable or invalid. Restore it in Keychain/Xcode; do not fall back to ad-hoc signing.")
+        endif()
+        add_custom_command(TARGET AIClipboard POST_BUILD
+            COMMAND /usr/bin/codesign --force --timestamp=none --sign "${CLIPMIND_CODESIGN_IDENTITY}" "$<TARGET_FILE_DIR:AIClipboard>/AIClipboardMCP"
+            COMMAND /usr/bin/codesign --force --timestamp=none --sign "${CLIPMIND_CODESIGN_IDENTITY}" "$<TARGET_FILE_DIR:AIClipboard>/ClipMindLocalInference"
+            COMMAND /usr/bin/codesign --force --timestamp=none --sign "${CLIPMIND_CODESIGN_IDENTITY}" "$<TARGET_BUNDLE_DIR:AIClipboard>"
+            COMMAND /usr/bin/codesign --verify --deep --strict "$<TARGET_BUNDLE_DIR:AIClipboard>"
+            VERBATIM)
+    else()
+        message(WARNING "No fixed ClipMind signing identity configured. This build is unsuitable for daily development: rebuilding can invalidate Accessibility permission. Configure CLIPMIND_CODESIGN_IDENTITY first (see AGENTS.md).")
+    endif()
+endif()
 qt_add_executable(wiki_store_tests tests/wiki_store_tests.cpp)
 target_link_libraries(wiki_store_tests PRIVATE clipboard_core Qt6::Test)
 add_test(NAME wiki_store COMMAND wiki_store_tests)

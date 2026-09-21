@@ -7,6 +7,27 @@
 class MacInteractionTests: public QObject {
     Q_OBJECT
 private slots:
+    void panelReceivesPointerWithoutChangingDock() {
+        if(QGuiApplication::platformName()!="cocoa") QSKIP("Requires native window input");
+        const auto original=NSApp.presentationOptions;
+        const auto restore=qScopeGuard([original] {NSApp.presentationOptions=original;});
+        for(const auto baseline:{NSApplicationPresentationOptions(NSApplicationPresentationDefault),NSApplicationPresentationAutoHideDock|NSApplicationPresentationAutoHideMenuBar}) {
+            NSApp.presentationOptions=baseline;
+            QWindow panel; panel.setFlags(Qt::Tool|Qt::FramelessWindowHint|Qt::WindowStaysOnTopHint);
+            panel.resize(800,324); panel.create();
+            auto* view=(__bridge NSView*)reinterpret_cast<void*>(panel.winId());
+            view.window.ignoresMouseEvents=YES; view.window.acceptsMouseMovedEvents=NO;
+            DesktopBridge::applyMaterial(&panel);
+            QVERIFY(!view.window.ignoresMouseEvents); QVERIFY(view.window.acceptsMouseMovedEvents);
+            panel.show(); panel.requestActivate(); QTRY_VERIFY(panel.isActive());
+            QCOMPARE(NSApp.presentationOptions,baseline);
+            QTRY_COMPARE(NSApp.currentSystemPresentationOptions,baseline);
+            DesktopBridge::applyMaterial(&panel);
+            panel.hide(); QCOMPARE(NSApp.presentationOptions,baseline);
+            panel.show(); QCOMPARE(NSApp.presentationOptions,baseline);
+        }
+    }
+
     void previewUsesNativePopoverAndEventHitTesting() {
         if(QGuiApplication::platformName()!="cocoa") QSKIP("Requires native popover");
         DesktopBridge bridge; QWindow window; window.resize(800,280);window.show();

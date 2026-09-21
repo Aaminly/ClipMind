@@ -319,7 +319,11 @@ void DesktopBridge::applyMaterial(QWindow* window) {
     nativeWindow.hidesOnDeactivate=NO;
     nativeWindow.opaque=NO; nativeWindow.backgroundColor=NSColor.clearColor;
     nativeWindow.hasShadow=NO;
-    if(window->flags().testFlag(Qt::WindowStaysOnTopHint)) nativeWindow.level=CGWindowLevelForKey(kCGDockWindowLevelKey)+1;
+    if(window->flags().testFlag(Qt::WindowStaysOnTopHint)) {
+        nativeWindow.level=CGWindowLevelForKey(kCGDockWindowLevelKey)+1;
+        nativeWindow.ignoresMouseEvents=NO;
+        nativeWindow.acceptsMouseMovedEvents=YES;
+    }
     const CGFloat radius=window->property("cornerRadius").isValid() ? window->property("cornerRadius").toDouble() : 20.0;
     if(@available(macOS 26.0,*)) {
         ClipboardGlassView* glass=nil;

@@ -205,7 +205,14 @@ bool DesktopBridge::previewContains(const QPoint& position) const {
     };
     return contains(contains,window);
 }
-void DesktopBridge::closePreview() { [[( __bridge ClipboardPreview*)previewNative popover] close]; }
+void DesktopBridge::closePreview() {
+    NSPopover* popover=[(__bridge ClipboardPreview*)previewNative popover];
+    // Finish closing before another click/Space can reopen this same popover.
+    const BOOL animates=popover.animates;
+    popover.animates=NO;
+    [popover close];
+    popover.animates=animates;
+}
 void DesktopBridge::destroyPreview() {
     ClipboardPreview* controller=(__bridge_transfer ClipboardPreview*)previewNative;previewNative=nullptr;
     [controller.popover close];controller.bridge=nullptr;
