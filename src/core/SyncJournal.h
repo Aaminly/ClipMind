@@ -12,6 +12,7 @@ public:
     QVector<ClipSync::Record> records(bool pendingOnly=false) const;
     bool accept(const ClipSync::Record& record,const QMap<QString,QByteArray>& payloads);
     bool acknowledge(const ClipSync::Record& record);
+    bool queueAll();
     QByteArray payload(const QString& hash) const;
     QString error() const {return message;}
     QVariantList conflicts() const;

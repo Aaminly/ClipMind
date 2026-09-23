@@ -31,6 +31,18 @@ class MacSettingsTests : public QObject {
     void toggle(NSString* key,BOOL on) {((NSSwitch*)control(key)).state=on?NSControlStateValueOn:NSControlStateValueOff;send(key);}
     void dismissAlert(NSModalResponse response) {[window endSheet:window.attachedSheet returnCode:response];QCoreApplication::processEvents();}
 private slots:
+    void syncScopeAndDeletionRequireConfirmation() {
+        ICloudSync service(temp.path(),settings.get());panel->setSyncService(&service);
+        auto* scope=control(@"icloudScope");QVERIFY([scope isKindOfClass:NSPopUpButton.class]);
+        QCOMPARE(settings->values().value("icloudScope").toString(),QString("all"));
+        choose(@"icloudScope",1);QCOMPARE(settings->values().value("icloudScope").toString(),QString("favorites"));
+        QVERIFY(!settings->setValue("icloudScope","invalid"));
+        QVERIFY(history->createText("local content must survive cancellation"));const int total=history->total();
+        QVERIFY(control(@"syncDelete"));send(@"syncDelete");QTRY_VERIFY(window.attachedSheet);
+        QCOMPARE(service.status()["phase"].toString(),QString("off"));
+        dismissAlert(NSAlertFirstButtonReturn);QTRY_VERIFY(!window.attachedSheet);
+        QCOMPARE(history->total(),total);QCOMPARE(service.status()["phase"].toString(),QString("off"));
+    }
     void syncIsNativeAndDefaultsOff() {
         QVERIFY(settings->values().contains("icloudSync"));
         QVERIFY(!settings->values().value("icloudSync").toBool());

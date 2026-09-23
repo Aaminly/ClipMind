@@ -12,6 +12,59 @@
 class MacICloudTests : public QObject {
     Q_OBJECT
 private slots:
+    void scopeProgressAndCloudDeletionKeepLocalData() {
+        QTemporaryDir a,b,cloud;HistoryStore ha(a.filePath("history.sqlite")),hb(b.filePath("history.sqlite"));
+        WikiStore wa(a.filePath("wiki.sqlite")),wb(b.filePath("wiki.sqlite"));
+        auto add=[&](const QString& text){Clip c;c.kind="text";c.text=text;c.parts={{{"text/plain",text.toUtf8()}}};return ha.save(c);};
+        const auto ordinary=add("ordinary"),favorite=add("favorite"),boardClip=add("board item");
+        QVERIFY(ha.setPinned(favorite,true));const auto board=ha.createBoard("Favorites","#ff0000");QVERIFY(!board.isEmpty());
+        QVERIFY(ha.moveToBoard(boardClip,board));QVERIFY(wa.savePage({},"Wiki","Body",{}));
+        auto token=std::make_shared<std::atomic_bool>(false);auto progress=std::make_shared<SyncProgress>();
+        QList<QPair<int,int>> reports;
+        auto result=exchangeICloud(a.path(),cloud.path(),"a",{},token,true,progress,[&](int done,int total){reports.append({done,total});});
+        QVERIFY2(result.error.isEmpty(),qPrintable(result.error));QVERIFY(result.pending);
+        QVERIFY(!QFile::exists(cloud.filePath("ClipMind/v1/a/clip-"+ordinary+".json")));
+        QVERIFY(QFile::exists(cloud.filePath("ClipMind/v1/a/clip-"+favorite+".json")));
+        QVERIFY(QFile::exists(cloud.filePath("ClipMind/v1/a/clip-"+boardClip+".json")));
+        QVERIFY(!reports.isEmpty());QVERIFY(reports.last().second>=4);QCOMPARE(reports.last().first,0); // Local disk is not upload confirmation.
+        // Model a persisted acknowledgement from an earlier successful upload.
+        {SyncJournal journal(a.filePath("history.sqlite"),false,"a");QVERIFY(journal.initialize());
+            for(const auto& record:journal.records())if(record.id==favorite)QVERIFY(journal.acknowledge(record));}
+        for(int retry=0;retry<2;++retry){
+            result=exchangeICloud(a.path(),cloud.path(),"a",{},token,true,progress);
+            QVERIFY2(result.error.isEmpty(),qPrintable(result.error));QVERIFY(result.pending);
+            QCOMPARE(progress->completed.size(),1);QVERIFY(progress->planned.size()>progress->completed.size());
+        }
+        result=exchangeICloud(a.path(),cloud.path(),"a",{},token,false,progress);
+        QVERIFY2(result.error.isEmpty(),qPrintable(result.error));QVERIFY(QFile::exists(cloud.filePath("ClipMind/v1/a/clip-"+ordinary+".json")));
+        result=exchangeICloud(a.path(),cloud.path(),"a",{},token,true);
+        QVERIFY(result.error.isEmpty());QVERIFY(QFile::exists(cloud.filePath("ClipMind/v1/a/clip-"+ordinary+".json")));
+        result=exchangeICloud(b.path(),cloud.path(),"b",{},token,true);
+        QVERIFY2(result.error.isEmpty(),qPrintable(result.error));QVERIFY(hb.get(ordinary).id.isEmpty());
+        QCOMPARE(hb.get(favorite).text,QString("favorite"));QCOMPARE(hb.get(boardClip).text,QString("board item"));QCOMPARE(wb.pages().size(),1);
+        QVERIFY(ha.remove(favorite));result=exchangeICloud(a.path(),cloud.path(),"a",{},token,true);QVERIFY(result.error.isEmpty());
+        result=exchangeICloud(b.path(),cloud.path(),"b",{},token,true);QVERIFY(result.error.isEmpty());QVERIFY(hb.get(favorite).id.isEmpty());
+        QFile unrelated(cloud.filePath("unrelated.txt"));QVERIFY(unrelated.open(QIODevice::WriteOnly));unrelated.write("keep");unrelated.close();
+        {SyncJournal journal(a.filePath("history.sqlite"),false,"a");QVERIFY(journal.initialize());for(const auto& record:journal.records())QVERIFY(journal.acknowledge(record));}
+        token->store(true);QVERIFY(!deleteICloudData(a.path(),cloud.path(),"a",{},token).isEmpty());QVERIFY(QDir(cloud.filePath("ClipMind/v1")).exists());
+        token->store(false);QCOMPARE(deleteICloudData(a.path(),cloud.path(),"a",{},token),QString());
+        QVERIFY(!QDir(cloud.filePath("ClipMind/v1")).exists());QVERIFY(unrelated.exists());
+        QCOMPARE(ha.get(ordinary).text,QString("ordinary"));QCOMPARE(wa.pages().size(),1);
+        QVERIFY(!QFile::exists(a.filePath("icloud-publications.json")));
+        result=exchangeICloud(a.path(),cloud.path(),"a",{},token);
+        QVERIFY2(result.error.isEmpty(),qPrintable(result.error));QVERIFY(QFile::exists(cloud.filePath("ClipMind/v1/a/clip-"+ordinary+".json")));
+    }
+    void cloudDeletionRejectsSymlinksAndAccountMismatch() {
+        QTemporaryDir local,cloud,outside;HistoryStore h(local.filePath("history.sqlite"));WikiStore w(local.filePath("wiki.sqlite"));
+        QFile keep(outside.filePath("keep"));QVERIFY(keep.open(QIODevice::WriteOnly));keep.write("keep");keep.close();
+        QVERIFY(QDir().mkpath(cloud.filePath("ClipMind/v1/a")));
+        QVERIFY(QFile::link(outside.path(),cloud.filePath("ClipMind/v1/a/link")));
+        auto token=std::make_shared<std::atomic_bool>(false);
+        QVERIFY(!deleteICloudData(local.path(),cloud.path(),"a",{},token).isEmpty());QVERIFY(keep.exists());
+        QVERIFY(QFile::remove(cloud.filePath("ClipMind/v1/a/link")));
+        QFile ledger(local.filePath("icloud-publications.json"));QVERIFY(ledger.open(QIODevice::WriteOnly));ledger.write("{\"identity\":\"old-account\"}");ledger.close();
+        QVERIFY(!deleteICloudData(local.path(),cloud.path(),"a","new-account",token).isEmpty());QVERIFY(QDir(cloud.filePath("ClipMind/v1")).exists());
+    }
     void liveICloudRoundTrip() {
         if(!qEnvironmentVariableIsSet("CLIPMIND_LIVE_ICLOUD_TEST"))QSKIP("Set CLIPMIND_LIVE_ICLOUD_TEST for an isolated real iCloud upload test");
         MacICloudFiles files;auto available=files.probe();QVERIFY2(available.available,qPrintable(available.error));

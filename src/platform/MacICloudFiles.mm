@@ -11,6 +11,7 @@
 #include <sys/stat.h>
 #include <unistd.h>
 #include <cerrno>
+#include <dirent.h>
 
 @interface ClipMindSyncPresenter : NSObject <NSFilePresenter> {
 @public QPointer<MacICloudFiles> owner;
@@ -198,6 +199,41 @@ bool MacICloudFiles::remove(const QUrl& url,QString* error){
         QByteArray leaf;int dir=parentFd(root,QUrl::fromLocalFile(QString::fromNSString(coordinated.path)),false,leaf,&problem);if(dir<0)return;
         ok=ordinaryFile(dir,leaf,false) && unlinkat(dir,leaf.constData(),0)==0;if(!ok)problem=failure(nil);close(dir);
     }];if(e){problem=failure(e);ok=false;}if(error)*error=problem;return ok;
+}
+bool MacICloudFiles::removeSyncData(QString* error){
+    if(error)error->clear();if(!mayWrite(error))return false;
+    const auto target=QUrl::fromLocalFile(root+"/ClipMind/v1");
+    QByteArray leaf;int parent=parentFd(root,target,false,leaf,error);
+    if(parent<0){if(errno==ENOENT){if(error)error->clear();return true;}return false;}
+    struct stat targetState{};const int present=fstatat(parent,leaf.constData(),&targetState,AT_SYMLINK_NOFOLLOW);const int lookupError=errno;close(parent);
+    if(present<0){if(lookupError==ENOENT)return true;if(error)*error=QString::fromLocal8Bit(strerror(lookupError));return false;}
+    __block bool ok=false;__block QString problem;NSError* e=nil;
+    auto* coordinator=[[NSFileCoordinator alloc] initWithFilePresenter:nil];
+    [coordinator coordinateWritingItemAtURL:native(target) options:NSFileCoordinatorWritingForDeleting error:&e byAccessor:^(NSURL* coordinated){
+        QByteArray name;int dir=parentFd(root,QUrl::fromLocalFile(QString::fromNSString(coordinated.path)),false,name,&problem);if(dir<0)return;
+        QString treeError;
+        auto removeTree=[&](auto&& self,int parent,const QByteArray& name)->bool {
+            if(!mayWrite(&treeError))return false;
+            struct stat st{};if(fstatat(parent,name.constData(),&st,AT_SYMLINK_NOFOLLOW)<0){if(errno==ENOENT)return true;treeError=failure(nil);return false;}
+            if(S_ISREG(st.st_mode)){if(unlinkat(parent,name.constData(),0)==0)return true;treeError=failure(nil);return false;}
+            if(!S_ISDIR(st.st_mode)){treeError="同步目录包含符号链接或非普通文件，删除已停止";return false;}
+            int fd=openat(parent,name.constData(),O_RDONLY|O_DIRECTORY|O_NOFOLLOW|O_CLOEXEC);
+            if(fd<0){treeError=failure(nil);return false;}
+            DIR* entries=fdopendir(fd);if(!entries){close(fd);treeError=failure(nil);return false;}
+            bool removed=true;
+            while(true){
+                errno=0;auto* entry=readdir(entries);
+                if(!entry){if(errno){treeError=failure(nil);removed=false;}break;}
+                const QByteArray child(entry->d_name);if(child=="." || child=="..")continue;
+                if(!self(self,fd,child)){removed=false;break;}
+            }
+            closedir(entries);if(!removed)return false;
+            if(!mayWrite(&treeError))return false;
+            if(unlinkat(parent,name.constData(),AT_REMOVEDIR)==0)return true;treeError=failure(nil);return false;
+        };
+        ok=removeTree(removeTree,dir,name);problem=treeError;close(dir);
+    }];
+    if(e){problem=failure(e);ok=false;}if(error)*error=problem;return ok;
 }
 ICloudFileState MacICloudFiles::state(const QUrl& url)const{
     ICloudFileState result;QByteArray leaf;QString error;int dir=parentFd(root,url,false,leaf,&error);if(dir<0){result.error=error;return result;}close(dir);

@@ -22,6 +22,7 @@ public:
     bool resolveReadConflicts(const QUrl& file,QString* error);
     bool write(const QUrl& file,const QByteArray& data,QString* error);
     bool remove(const QUrl& file,QString* error);
+    bool removeSyncData(QString* error);
     ICloudFileState state(const QUrl& file) const;
     QList<QUrl> entries(const QUrl& directory,QString* error) const;
     QString deviceIdentity(QString* error) const;

@@ -70,6 +70,7 @@ static NSView* row(NSString* title,NSView* control,NSString* help=nil) {
 @property(nonatomic) NSMutableDictionary<NSString*,NSArray*>* options;
 @property(nonatomic) NSTextField* feedback;
 @property(nonatomic) NSView* syncActions;
+@property(nonatomic) NSProgressIndicator* syncProgress;
 @property(nonatomic) NSDictionary<NSString*,NSString*>* aiDraft;
 - (void)buildPage;
 - (void)sync;
@@ -223,12 +224,19 @@ static NSView* row(NSString* title,NSView* control,NSString* help=nil) {
             row(@"清除未收藏的记录",[self button:@"删除历史…" key:@"clearHistory"])]]];
         auto* syncStatus=label(@"已关闭",true);syncStatus.identifier=@"syncStatus";self.controls[@"syncStatus"]=syncStatus;
         auto* syncUsage=label(@"",true);syncUsage.identifier=@"syncUsage";self.controls[@"syncUsage"]=syncUsage;
+        self.syncProgress=[NSProgressIndicator new];self.syncProgress.style=NSProgressIndicatorStyleBar;
+        self.syncProgress.indeterminate=NO;self.syncProgress.minValue=0;self.syncProgress.maxValue=100;
+        self.syncProgress.identifier=@"syncProgress";self.syncProgress.accessibilityLabel=@"本轮同步进度";
+        [self.syncProgress.heightAnchor constraintEqualToConstant:6].active=YES;
         self.syncActions=row(@"",stack(@[[self button:@"重试" key:@"syncRetry"],[self button:@"授权访问…" key:@"syncAuthorize"],[self button:@"查看冲突…" key:@"syncConflicts"]],NSUserInterfaceLayoutOrientationHorizontal));
         [groups addObject:[self group:@"同步" rows:@[
             [self toggleRow:@"iCloud 同步" key:@"icloudSync" help:@"在使用同一 Apple 账户的 Mac 之间同步文本、图片、收藏夹和 Wiki。文件和文件夹仅保留在本机。"],
-            syncStatus,syncUsage,
+            row(@"同步范围",[self menu:@"icloudScope" titles:@[@"同步所有记录",@"仅同步收藏记录"] values:@[@"all",@"favorites"]]),
+            label(@"收藏包括已收藏或加入收藏夹的记录；Wiki 始终同步。切换范围不会删除已上传内容。",true),
+            syncStatus,self.syncProgress,syncUsage,
             self.syncActions,
-            label(@"占用你的 iCloud 储存空间。关闭只停止后续同步，不删除已上传内容。",true)]]];
+            label(@"占用你的 iCloud 储存空间。关闭只停止后续同步，不删除已上传内容。",true),
+            row(@"云端数据",[self button:@"删除同步数据…" key:@"syncDelete"])]]];
     } else if(self.page==1) {
         [groups addObject:[self group:@"隐私" rows:@[
             [self toggleRow:@"在屏幕共享期间显示" key:@"showDuringSharing" help:self.desktop->supportsWindowSharing()?@"决定共享屏幕时是否展示剪贴板窗口。":@"当前 macOS 不支持可靠的屏幕捕获排除。"],
@@ -308,14 +316,26 @@ static NSView* row(NSString* title,NSView* control,NSString* help=nil) {
     if(self.controls[@"icloudSync"]){
         const auto state=self.syncService?self.syncService->status():QVariantMap{};
         const auto phase=state.value("phase","off").toString();
-        self.controls[@"icloudSync"].enabled=self.syncService!=nullptr;
+        self.controls[@"icloudSync"].enabled=self.syncService!=nullptr && phase!="deleting";
+        self.controls[@"icloudScope"].enabled=self.controls[@"icloudSync"].enabled;
+        self.controls[@"syncDelete"].enabled=self.controls[@"icloudSync"].enabled;
         ((NSSwitch*)self.controls[@"icloudSync"]).state=state.value("enabled",false).toBool()?NSControlStateValueOn:NSControlStateValueOff;
-        QString text=QMap<QString,QString>{{"off","已关闭"},{"preparing","正在准备 iCloud 同步…"},{"syncing","正在同步…"},{"waiting","等待 iCloud 上传或下载…"},{"idle","已处理当前可见变更"},{"error","同步已暂停"}}.value(phase);
+        QString text=QMap<QString,QString>{{"off","已关闭"},{"preparing","正在统计同步记录…"},{"syncing","正在统计同步记录…"},{"waiting","正在等待 iCloud 确认"},{"idle","本轮同步完成"},{"error","同步已暂停"},{"deleting","正在停止同步并删除云端数据…"},{"cleared","已删除云端同步文件，同步已关闭；本地记录保留"}}.value(phase);
+        const int completed=state.value("completed").toInt(),total=state.value("total").toInt();
+        const bool showProgress=state.contains("total") && phase!="off" && phase!="cleared" && phase!="deleting";
+        self.syncProgress.hidden=!showProgress;
+        if(showProgress){
+            const int percent=(phase=="idle" || phase=="syncing") && completed==total?100:(total?qMin(99,int(100LL*completed/total)):0);
+            self.syncProgress.doubleValue=percent;
+            text=QString("同步进度：%1% · 已完成 %2/%3 条").arg(percent).arg(completed).arg(total);
+            if(phase=="idle")text+="\n本机本轮已完成，不代表其他 Mac 已接收";
+            else if(phase=="waiting" && state.value("error").toString().isEmpty())text+="\n等待 iCloud 确认，已完成进度保留";
+        }
         if(!state.value("error").toString().isEmpty())text+="\n"+state.value("error").toString();
         const auto time=state.value("lastProcessed").toDateTime();if(time.isValid())text+="\n最近处理："+QLocale().toString(time,QLocale::ShortFormat);
         ((NSTextField*)self.controls[@"syncStatus"]).stringValue=ns(text);
-        ((NSTextField*)self.controls[@"syncUsage"]).stringValue=ns(state.contains("lastProcessed")?QString("%1：约 %2（本应用数据）").arg(state.value("usageComplete").toBool()?"同步数据":"已发现",QLocale().formattedDataSize(state.value("bytes").toLongLong())):QString("开启后统计同步数据占用"));
-        self.controls[@"syncAuthorize"].hidden=phase!="error";
+        ((NSTextField*)self.controls[@"syncUsage"]).stringValue=ns(phase=="cleared"?QString("iCloud 空间统计可能稍后更新"):state.contains("lastProcessed")?QString("%1：约 %2（本应用数据）").arg(state.value("usageComplete").toBool()?"同步数据":"已发现",QLocale().formattedDataSize(state.value("bytes").toLongLong())):QString("开启后统计同步数据占用"));
+        self.controls[@"syncAuthorize"].hidden=phase!="error" || !state.value("enabled").toBool();
         self.controls[@"syncRetry"].hidden=!state.value("canRetry").toBool();
         self.controls[@"syncConflicts"].hidden=!self.syncService || self.syncService->conflicts().isEmpty();
         self.syncActions.hidden=self.controls[@"syncRetry"].hidden && self.controls[@"syncAuthorize"].hidden && self.controls[@"syncConflicts"].hidden;
@@ -359,6 +379,14 @@ static NSView* row(NSString* title,NSView* control,NSString* help=nil) {
 - (void)act:(NSControl*)sender {
     NSString* key=sender.identifier;
     if([key isEqualToString:@"icloudSync"]){if(self.syncService)self.syncService->requestEnabled(((NSSwitch*)sender).state==NSControlStateValueOn);[self sync];return;}
+    if([key isEqualToString:@"icloudScope"]){
+        const auto index=((NSPopUpButton*)sender).indexOfSelectedItem;
+        if(self.syncService && index>=0 && index<2)self.syncService->setScope(index==0?"all":"favorites");[self sync];return;
+    }
+    if([key isEqualToString:@"syncDelete"]){
+        if(!self.syncService)return;
+        [self confirm:@"删除 iCloud 中的同步数据？" message:@"将停止本机同步，并删除 iCloud 中 ClipMind 的记录、收藏夹、Wiki 和附件。本机历史和 Wiki 保留，删除后同步保持关闭。\n\n请先关闭其他 Mac 上的 ClipMind 同步，否则它们可能重新上传。此操作无法撤销。" action:^{if(self.syncService)self.syncService->deleteCloudData();}];return;
+    }
     if([key isEqualToString:@"syncAuthorize"]){if(self.syncService)self.syncService->authorizeAccess();return;}
     if([key isEqualToString:@"syncRetry"]){if(self.syncService)self.syncService->retry();return;}
     if([key isEqualToString:@"syncConflicts"]){

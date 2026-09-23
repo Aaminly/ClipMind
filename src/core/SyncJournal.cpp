@@ -125,6 +125,7 @@ bool SyncJournal::flush(){
     message.clear();if(!db.transaction()){message=db.lastError().text();return false;}
     if(!flushInside()){db.rollback();return false;}if(!db.commit()){message=db.lastError().text();db.rollback();return false;}return true;
 }
+bool SyncJournal::queueAll(){return flush() && run("UPDATE sync_state SET dirty=1");}
 QByteArray SyncJournal::payload(const QString& hash)const{
     QSqlQuery q(db);q.prepare("SELECT data FROM sync_blobs WHERE hash=?");q.addBindValue(hash);
     if(!q.exec()){message=q.lastError().text();return {};}return q.next()?q.value(0).toByteArray():QByteArray{};

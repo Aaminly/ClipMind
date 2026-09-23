@@ -23,7 +23,14 @@ QString nameOf(const Record& r){return r.type+"-"+r.id+".json";}
 QString hashOf(const Record& r){return r.fields.value("content").value.toObject()["hash"].toString();}
 bool assetName(const QString& name){static const QRegularExpression p("^[a-f0-9]{64}-[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}\\.bin$");return p.match(name).hasMatch();}
 bool dead(const Record& r){return r.fields.value("deleted").value.toBool();}
+bool inScope(const Record& r,bool favoritesOnly){
+    if(!favoritesOnly || r.type!="clip")return true;
+    const auto membership=r.fields.value("membership").value.toObject();
+    return membership["pinned"].toBool() || !membership["board"].toString().isEmpty();
+}
 QString recordHash(const Record& r){return QString::fromLatin1(digest(r).toHex());}
+QString uploadKey(const Record& r){return "upload/"+nameOf(r)+"/"+recordHash(r);}
+QString downloadKey(const QUrl& path){return "download/"+path.toString()+"/"+QString::number(QFileInfo(path.toLocalFile()).lastModified().toMSecsSinceEpoch());}
 bool saveJson(const QString& path,const QJsonObject& object,QString& error){
     QSaveFile file(path);if(!file.open(QIODevice::WriteOnly)){error=file.errorString();return false;}
     const auto data=QJsonDocument(object).toJson(QJsonDocument::Compact);
@@ -37,8 +44,11 @@ QJsonObject readJson(const QString& path,QString& error){
 }
 }
 bool canRetire(const SyncRetirement& s){return s.enabled && s.owned && !s.referenced && !s.pending && s.replacementUploaded && !s.conflicted;}
-SyncExchangeResult exchangeICloud(const QString& directory,const QString& root,const QString& device,const QByteArray& identity,const std::shared_ptr<std::atomic_bool>& cancelled){
+SyncExchangeResult exchangeICloud(const QString& directory,const QString& root,const QString& device,const QByteArray& identity,const std::shared_ptr<std::atomic_bool>& cancelled,bool favoritesOnly,const std::shared_ptr<SyncProgress>& suppliedProgress,const std::function<void(int,int)>& report){
     SyncExchangeResult result;
+    const auto progress=suppliedProgress?suppliedProgress:std::make_shared<SyncProgress>();
+    auto notify=[&]{if(report)report(progress->completed.size(),progress->planned.size());};
+    auto complete=[&](const QString& key){if(progress->planned.contains(key) && !progress->completed.contains(key)){progress->completed.insert(key);notify();}};
     auto stopped=[&]{if(cancelled->load()){result.error="同步已停止";return true;}return false;};
     if(stopped())return result;
     MacICloudFiles files;if(!files.setRoot(url(root))){result.error="同步目录不可访问";return result;}files.setGuard(identity,cancelled);
@@ -77,6 +87,19 @@ SyncExchangeResult exchangeICloud(const QString& directory,const QString& root,c
             for(const auto& entry:entries)if(entry.fileName().endsWith(".json"))remoteFiles.append(entry);
         }
     }
+    // A retry keeps confirmed work. Only a changed record version starts new work.
+    const auto initialPending=history.records(true)+wiki.records(true);
+    if(!history.error().isEmpty() || !wiki.error().isEmpty()){result.error=history.error()+wiki.error();return result;}
+    QSet<QString> pendingNames;for(const auto& r:initialPending)pendingNames.insert(nameOf(r));
+    QSet<QString> planned;
+    for(const auto& r:history.records()+wiki.records())if(inScope(r,favoritesOnly) || (dead(r) && storedPublications.contains(nameOf(r)))){
+        if(!pendingNames.contains(nameOf(r)) && !storedPublications.contains(nameOf(r)))continue;
+        const auto key=uploadKey(r);planned.insert(key);
+        if(!pendingNames.contains(nameOf(r)) && storedPublications[nameOf(r)].toObject()["digest"]==recordHash(r) && QFileInfo::exists(owned+"/"+nameOf(r)))progress->completed.insert(key);
+    }
+    if(!history.error().isEmpty() || !wiki.error().isEmpty()){result.error=history.error()+wiki.error();return result;}
+    for(const auto& path:remoteFiles)if(QFileInfo(QFileInfo(path.toLocalFile()).path()).fileName()!=device)planned.insert(downloadKey(path));
+    progress->planned=planned;progress->completed.intersect(planned);notify();
     std::sort(remoteFiles.begin(),remoteFiles.end(),[](const QUrl& a,const QUrl& b){
         auto rank=[](const QUrl& u){return u.fileName().startsWith("board-")?0:u.fileName().startsWith("revision-")?1:2;};
         return rank(a)==rank(b)?a.toString()<b.toString():rank(a)<rank(b);
@@ -99,6 +122,9 @@ SyncExchangeResult exchangeICloud(const QString& directory,const QString& root,c
         auto& journal=(record->type=="wiki" || record->type=="revision")?wiki:history;
         const auto key=owner+"/"+path.fileName(),version=recordHash(*record);
         if(owner==device && versionBytes==bytes)currentPublications[path.fileName()]={{"digest",version},{"assets",envelope["assets"]}};
+        if(!inScope(*record,favoritesOnly) && !(dead(*record) && (received.contains(key) || storedPublications.contains(path.fileName())))){
+            progress->planned.remove(downloadKey(path));progress->completed.remove(downloadKey(path));notify();continue;
+        }
         if((received[key]==version && known.contains(nameOf(*record))) || known.value(nameOf(*record))==version){received[key]=version;continue;}
         QMap<QString,QByteArray> payloads;
         if(record->type=="clip" && !dead(*record)){
@@ -117,6 +143,7 @@ SyncExchangeResult exchangeICloud(const QString& directory,const QString& root,c
         else if(record->type=="clip"){result.history=true;if(knownContent.value(nameOf(*record))!=hashOf(*record))result.historyIds.append(record->id);}
         else if(record->type=="board")result.boards=true;
         }
+        complete(downloadKey(path));
     }
     ledger["received"]=received;
     auto assets=ledger["assets"].toObject(),published=ledger["published"].toObject();
@@ -128,7 +155,13 @@ SyncExchangeResult exchangeICloud(const QString& directory,const QString& root,c
     QSet<QString> queued;for(const auto& r:pending)queued.insert(nameOf(r));
     const auto allRecords=history.records()+wiki.records();
     if(!history.error().isEmpty() || !wiki.error().isEmpty()){result.error=history.error()+wiki.error();return result;}
-    for(const auto& r:allRecords)if(((published.contains(nameOf(r)) && (published[nameOf(r)].toObject()["digest"]!=recordHash(r) || (currentPublications.contains(nameOf(r)) && currentPublications[nameOf(r)]!=published[nameOf(r)].toObject()))) || conflictedOwned.contains(nameOf(r))) && !queued.contains(nameOf(r)))pending.append(r);
+    for(const auto& r:allRecords)if(((published.contains(nameOf(r)) && (published[nameOf(r)].toObject()["digest"]!=recordHash(r) || !QFileInfo::exists(owned+"/"+nameOf(r)) || (currentPublications.contains(nameOf(r)) && currentPublications[nameOf(r)]!=published[nameOf(r)].toObject()))) || conflictedOwned.contains(nameOf(r))) && !queued.contains(nameOf(r)))pending.append(r);
+    pending.erase(std::remove_if(pending.begin(),pending.end(),[&](const Record& r){return !inScope(r,favoritesOnly) && !(dead(r) && published.contains(nameOf(r)));}),pending.end());
+    // Remote merges can replace local versions discovered at the start of this round.
+    QSet<QString> currentUploads;for(const auto& r:allRecords)if(inScope(r,favoritesOnly) || (dead(r) && published.contains(nameOf(r))))currentUploads.insert(uploadKey(r));
+    for(auto it=progress->planned.begin();it!=progress->planned.end();)if(it->startsWith("upload/") && !currentUploads.contains(*it))it=progress->planned.erase(it);else ++it;
+    progress->completed.intersect(progress->planned);
+    for(const auto& record:pending){progress->planned.insert(uploadKey(record));progress->completed.remove(uploadKey(record));}notify();
     result.pending=pending.size()>100;int count=0;
     for(const auto& record:pending){
         if(stopped())return result;if(count++>=100)break;
@@ -156,7 +189,7 @@ SyncExchangeResult exchangeICloud(const QString& directory,const QString& root,c
         bool uploaded=info.uploaded && !info.conflicted;
         if(!info.error.isEmpty()){result.error=info.error;return result;}
         for(const auto& ref:references){auto asset=files.state(url(owned+"/assets/"+ref.toString()));uploaded &= asset.uploaded && !asset.conflicted;if(!asset.error.isEmpty()){result.error=asset.error;return result;}}
-        if(uploaded){auto& journal=(record.type=="wiki" || record.type=="revision")?wiki:history;if(!journal.acknowledge(record)){result.error=journal.error();return result;}}
+        if(uploaded){auto& journal=(record.type=="wiki" || record.type=="revision")?wiki:history;if(!journal.acknowledge(record)){result.error=journal.error();return result;}complete(uploadKey(record));}
         else result.pending=true;
     }
     result.conflicts=history.conflicts()+wiki.conflicts();
@@ -194,6 +227,21 @@ SyncExchangeResult exchangeICloud(const QString& directory,const QString& root,c
     }
     return result;
 }
+QString deleteICloudData(const QString& directory,const QString& root,const QString& device,const QByteArray& identity,const std::shared_ptr<std::atomic_bool>& cancelled){
+    QString error;const auto ledgerPath=directory+"/icloud-publications.json";const auto ledger=readJson(ledgerPath,error);
+    if(!error.isEmpty())return error;
+    if(!identity.isEmpty() && ledger.contains("identity") && ledger["identity"].toString()!=QString::fromLatin1(identity))return "iCloud 账户已更换，未删除云端数据";
+    if(!validId(device))return "同步设备标识无效";
+    MacICloudFiles files;if(!files.setRoot(url(root)))return "同步目录不可访问";files.setGuard(identity,cancelled);
+    if(!files.removeSyncData(&error))return error;
+    // Re-enabling must republish local records even if they were acknowledged before deletion.
+    for(bool isWiki:{false,true}){
+        SyncJournal journal(directory+(isWiki?"/wiki.sqlite":"/history.sqlite"),isWiki,device);
+        if(!journal.initialize() || !journal.queueAll())return journal.error();
+    }
+    if(QFile::exists(ledgerPath) && !QFile::remove(ledgerPath))return "云端文件已删除，但无法重置本机同步账本；同步保持关闭";
+    return {};
+}
 ICloudSync::ICloudSync(const QString& d,AppSettings* s,QObject* p):QObject(p),directory(d),settings(s),files(new MacICloudFiles(this)){
     timer.setSingleShot(true);connect(&timer,&QTimer::timeout,this,&ICloudSync::run);
     auto schedule=[this]{if(desired){if(future.isRunning())rerun=true;else timer.start(500);}};
@@ -204,7 +252,14 @@ ICloudSync::ICloudSync(const QString& d,AppSettings* s,QObject* p):QObject(p),di
         if(cancelled)cancelled->store(true);timer.stop();files->stopWatching();
         desired=false;current["enabled"]=false;current["phase"]="error";current["error"]="iCloud 账户已变化，同步已暂停；恢复原账户后重试";current["canRetry"]=true;emit changed();
     });
+    connect(&deletion,&QFutureWatcher<QString>::finished,this,[this]{
+        deleting=false;const auto error=deletion.result();current["error"]=error.isEmpty()?QString():"删除未完成，可能已有部分云端文件被删除；本地记录保留。\n"+error;
+        current["phase"]=error.isEmpty()?"cleared":"error";current["canRetry"]=false;
+        if(error.isEmpty()){current["bytes"]=qint64(0);current["usageComplete"]=true;current.remove("lastProcessed");current.remove("lastUploaded");}
+        current.remove("completed");current.remove("total");progress=std::make_shared<SyncProgress>();emit changed();
+    });
     connect(&future,&QFutureWatcher<SyncExchangeResult>::finished,this,[this]{
+        if(deleting){startDeletion();return;}
         if(!desired || (cancelled && cancelled->load())){if(desired)timer.start(0);return;}
         const auto result=future.result();conflictsLoaded=result.error.isEmpty();if(conflictsLoaded)currentConflicts=result.conflicts;
         if(result.error.isEmpty()){current["bytes"]=result.bytes;current["usageComplete"]=result.usageComplete;}current["pending"]=result.pending;current["error"]=result.error;
@@ -221,20 +276,48 @@ ICloudSync::ICloudSync(const QString& d,AppSettings* s,QObject* p):QObject(p),di
         }
     });
 }
-ICloudSync::~ICloudSync(){if(cancelled)cancelled->store(true);timer.stop();files->stopWatching();future.waitForFinished();}
+ICloudSync::~ICloudSync(){if(cancelled)cancelled->store(true);timer.stop();files->stopWatching();future.waitForFinished();deletion.waitForFinished();}
 void ICloudSync::requestEnabled(bool enabled){
+    if(deleting)return;
     if(!enabled){
         if(!settings->setValue("icloudSync",false)){current["error"]=settings->error();emit changed();return;}
         desired=false;current["enabled"]=false;if(cancelled)cancelled->store(true);timer.stop();files->stopWatching();
         if(!local.files().isEmpty())local.removePaths(local.files());if(!local.directories().isEmpty())local.removePaths(local.directories());
         current["phase"]="off";current["error"]="";current["canRetry"]=false;emit changed();return;
     }
+    if(!desired){progress=std::make_shared<SyncProgress>();current.remove("completed");current.remove("total");}
     desired=true;current["enabled"]=true;current["phase"]="preparing";current["error"]="";emit changed();
     if(future.isRunning()){rerun=true;return;}run();
 }
 void ICloudSync::retry(){backoff=3000;requestEnabled(true);}
+void ICloudSync::setScope(const QString& scope){
+    if(deleting)return;
+    if(!settings->setValue("icloudScope",scope)){current["error"]=settings->error();emit changed();return;}
+    if(cancelled)cancelled->store(true);progress=std::make_shared<SyncProgress>();current.remove("completed");current.remove("total");
+    emit changed();if(desired)retry();
+}
+void ICloudSync::deleteCloudData(){
+    if(deleting)return;
+    requestEnabled(false);if(settings->values().value("icloudSync").toBool())return;
+    deleting=true;rerun=false;current["phase"]="deleting";current["error"]="";emit changed();
+    if(!future.isRunning())startDeletion();
+}
+void ICloudSync::startDeletion(){
+    if(deletion.isRunning())return;
+    QString error;QFile permission(directory+"/icloud-access.bookmark");
+    if(permission.exists() && (!permission.open(QIODevice::ReadOnly) || permission.size()>1024*1024 || !files->restoreAccess(permission.readAll(),&error)))
+        if(error.isEmpty())error="无法恢复 iCloud 目录访问授权";
+    const auto available=files->probe();if(error.isEmpty() && !available.available)error=available.error;
+    if(error.isEmpty() && device.isEmpty())device=files->deviceIdentity(&error);
+    if(!error.isEmpty()){
+        deleting=false;current["phase"]="error";current["error"]="尚未删除云端数据："+error;emit changed();return;
+    }
+    cancelled=std::make_shared<std::atomic_bool>(false);
+    const auto token=cancelled;const auto dir=directory,root=available.root.toLocalFile(),writer=device;const auto identity=available.identity;
+    deletion.setFuture(QtConcurrent::run([dir,root,writer,identity,token]{return deleteICloudData(dir,root,writer,identity,token);}));
+}
 void ICloudSync::authorizeAccess(){
-    if(future.isRunning())return;
+    if(future.isRunning() || deleting)return;
     QString error;const auto bookmark=files->authorizeAccess(&error);
     if(bookmark.isEmpty()){if(error.isEmpty())requestEnabled(false);else{current["error"]=error;emit changed();}return;}
     QSaveFile file(directory+"/icloud-access.bookmark");
@@ -250,7 +333,7 @@ void ICloudSync::watchLocal(){
     }
 }
 void ICloudSync::run(){
-    if(!desired)return;if(future.isRunning()){rerun=true;return;}
+    if(!desired || deleting)return;if(future.isRunning()){rerun=true;return;}
     QFile permission(directory+"/icloud-access.bookmark");QString accessError;
     if(permission.exists() && (!permission.open(QIODevice::ReadOnly) || permission.size()>1024*1024 || !files->restoreAccess(permission.readAll(),&accessError))){
         current["phase"]="error";current["error"]=accessError.isEmpty()?permission.errorString():accessError;current["canRetry"]=true;emit changed();return;
@@ -264,7 +347,16 @@ void ICloudSync::run(){
     }
     files->startWatching(available.root);watchLocal();cancelled=std::make_shared<std::atomic_bool>(false);
     current["phase"]="syncing";emit changed();const auto dir=directory,root=available.root.toLocalFile(),writer=device;const auto identity=available.identity;const auto token=cancelled;
-    future.setFuture(QtConcurrent::run([dir,root,writer,identity,token]{return exchangeICloud(dir,root,writer,identity,token);}));
+    const bool favoritesOnly=settings->values().value("icloudScope").toString()=="favorites";const auto work=progress;
+    future.setFuture(QtConcurrent::run([this,dir,root,writer,identity,token,favoritesOnly,work]{
+        return exchangeICloud(dir,root,writer,identity,token,favoritesOnly,work,[this,token](int completed,int total){
+            QMetaObject::invokeMethod(this,[this,token,completed,total]{
+                if(cancelled!=token || token->load() || !desired || deleting)return;
+                if(current.value("completed",-1).toInt()==completed && current.value("total",-1).toInt()==total)return;
+                current["completed"]=completed;current["total"]=total;emit changed();
+            },Qt::QueuedConnection);
+        });
+    }));
 }
 QVariantList ICloudSync::conflicts()const{
     if(conflictsLoaded || future.isRunning())return currentConflicts;
@@ -284,7 +376,7 @@ QByteArray ICloudSync::conflictImage(const QString& id)const{
     }return {};
 }
 void ICloudSync::restoreConflict(const QString& type,const QString& id){
-    if(future.isRunning()){current["error"]="请等待当前同步完成后恢复冲突";emit changed();return;}
+    if(future.isRunning() || deleting){current["error"]="请等待当前同步操作完成后恢复冲突";emit changed();return;}
     QString error;if(device.isEmpty())device=files->deviceIdentity(&error);
     if(device.isEmpty()){current["error"]=error;emit changed();return;}
     const bool isWiki=type=="wiki" || type=="revision";SyncJournal journal(directory+(isWiki?"/wiki.sqlite":"/history.sqlite"),isWiki,device);

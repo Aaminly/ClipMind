@@ -1,12 +1,13 @@
 #include "AppSettings.h"
 #include <QKeySequence>
 static const QVariantMap defaults={
-    {"icloudSync",false},
+    {"icloudSync",false},{"icloudScope","all"},
     {"shortcut","Ctrl+Alt+V"},{"stackShortcut","Ctrl+Alt+N"},{"nextBoardShortcut","Ctrl+Right"},{"previousBoardShortcut","Ctrl+Left"},{"quickPasteModifier",int(Qt::ControlModifier)},{"plainModifier",int(Qt::ShiftModifier)},{"theme","system"},{"keepDays",0},{"capturePaused",false},{"plainText",false},
     {"showDuringSharing",false},{"ignoreConfidential",true},{"ignoreTransient",true},{"linkPreviews",false},{"launchAtLogin",false},{"backgroundCapture",true},{"soundEnabled",false},{"destination","application"},{"excludedApps",QStringList{}},{"pauseUntil",qint64(0)},{"mcpAccess","disabled"},{"semanticHistory",true}
 };
 static bool valid(const QString& key,const QVariant& value) {
     if(!defaults.contains(key)) return false;
+    if(key=="icloudScope") return value.metaType().id()==QMetaType::QString && QStringList{"all","favorites"}.contains(value.toString());
     if(key=="mcpAccess") return value.metaType().id()==QMetaType::QString && QStringList{"disabled","read","write"}.contains(value.toString());
     if(key.endsWith("Shortcut") || key=="shortcut") return value.metaType().id()==QMetaType::QString && value.toString().size()<=64;
     if(key=="quickPasteModifier" || key=="plainModifier") return QList<int>{int(Qt::ControlModifier),int(Qt::AltModifier),int(Qt::MetaModifier),int(Qt::ShiftModifier)}.contains(value.toInt());
