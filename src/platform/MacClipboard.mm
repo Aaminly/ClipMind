@@ -1,5 +1,11 @@
 #include "MacClipboard.h"
 #include <QUrl>
+QString fileDisplayUrl(const QByteArray& fileUrl) {
+    auto* value=[[NSString alloc] initWithBytes:fileUrl.constData() length:fileUrl.size() encoding:NSUTF8StringEncoding];
+    NSURL* url=value ? [NSURL URLWithString:value] : nil;
+    NSURL* path=url.filePathURL;
+    return path && path.isFileURL ? QString::fromNSString(path.absoluteString) : QString();
+}
 NSArray* sharingItems(const Clip& clip, QString& error) {
     error.clear(); NSMutableArray* items=[NSMutableArray array];
     for(const auto& part:clip.parts) {

@@ -94,7 +94,7 @@ static NSString* ns(const QString& value) { return value.toNSString(); }
 }
 - (void)popoverDidClose:(NSNotification*)notification {
     if(self.keyMonitor) {[NSEvent removeMonitor:self.keyMonitor];self.keyMonitor=nil;}
-    [self.quickLook close];self.quickLook=nil;self.scroll.documentView=nil;self.shareItems=nil;
+    [self.quickLook close];[self.quickLook removeFromSuperview];self.quickLook=nil;self.scroll.documentView=nil;self.shareItems=nil;
 }
 @end
 
@@ -105,7 +105,8 @@ bool DesktopBridge::showPreview(const Clip& clip,QWindow* window,const QRectF& r
         controller=[ClipboardPreview new];controller.bridge=this;[controller view];
         previewNative=(__bridge_retained void*)controller;
     }
-    [controller.quickLook close];controller.quickLook=nil;
+    [controller.quickLook close];[controller.quickLook removeFromSuperview];controller.quickLook=nil;
+    controller.scroll.hidden=NO;
     NSView* anchor=(__bridge NSView*)reinterpret_cast<void*>(window->winId());
     controller.anchor=anchor;controller.clipId=ns(clip.id);
     controller.scroll.magnification=1;controller.scroll.allowsMagnification=NO;
@@ -139,12 +140,17 @@ bool DesktopBridge::showPreview(const Clip& clip,QWindow* window,const QRectF& r
         controller.scroll.allowsMagnification=YES;controller.scroll.minMagnification=0.25;controller.scroll.maxMagnification=4;
     } else if((mime=portableMime(clip)) && (mime->urls().size()==1 || clip.kind=="link")) {
         QUrl url=mime->urls().size()==1?mime->urls().first():QUrl(clip.text.trimmed());
+        if(clip.kind=="file" && clip.parts.size()==1) {
+            const auto resolved=fileDisplayUrl(clip.parts.first().value("public.file-url"));
+            if(!resolved.isEmpty()) url=QUrl(resolved);
+        }
         if(url.isLocalFile() || url.scheme()=="https" || url.scheme()=="http") {
             controller.quickLook=[[QLPreviewView alloc] initWithFrame:NSMakeRect(0,0,588,330) style:QLPreviewViewStyleNormal];
             controller.quickLook.previewItem=url.toNSURL();controller.quickLook.autostarts=NO;
-            document=controller.quickLook;size=NSMakeSize(760,560);
-            controller.heading.stringValue=ns(clip.kind=="file"?url.fileName():QStringLiteral("链接"));
-            controller.footer.stringValue=ns(clip.kind=="file"?url.fileName():url.host());
+            document=controller.quickLook;size=NSMakeSize(760,240);
+            const auto name=url.fileName().startsWith("id=")?QStringLiteral("文件"):url.fileName();
+            controller.heading.stringValue=ns(clip.kind=="file"?name:QStringLiteral("链接"));
+            controller.footer.stringValue=ns(clip.kind=="file"?name:url.host());
         }
     }
     if(!document) {
@@ -171,11 +177,16 @@ bool DesktopBridge::showPreview(const Clip& clip,QWindow* window,const QRectF& r
     }
     size.width=MIN(size.width,anchor.window.screen.visibleFrame.size.width-32);
     size.height=MIN(size.height,anchor.window.screen.visibleFrame.size.height-100);
-    controller.popover.contentSize=size;controller.scroll.documentView=document;
-    if(controller.quickLook) controller.quickLook.frame=controller.scroll.contentView.bounds;
-    NSRect target=NSMakeRect(rect.x(),anchor.isFlipped?rect.y():anchor.bounds.size.height-rect.y()-rect.height(),rect.width(),rect.height());
+    controller.popover.contentSize=size;
+    if(controller.quickLook) {
+        controller.scroll.documentView=nil;controller.scroll.hidden=YES;
+        controller.quickLook.frame=NSMakeRect(6,30,controller.view.bounds.size.width-12,controller.view.bounds.size.height-70);
+        controller.quickLook.autoresizingMask=NSViewWidthSizable|NSViewHeightSizable;
+        [controller.view addSubview:controller.quickLook];
+    } else controller.scroll.documentView=document;
+    NSRect target=NSMakeRect(rect.x()+rect.width(),anchor.isFlipped?rect.y()+rect.height()*0.9:anchor.bounds.size.height-rect.y()-rect.height()*0.9,1,1);
     if(controller.popover.shown) {controller.popover.positioningRect=target;}
-    else [controller.popover showRelativeToRect:target ofView:anchor preferredEdge:anchor.isFlipped?NSRectEdgeMinY:NSRectEdgeMaxY];
+    else [controller.popover showRelativeToRect:target ofView:anchor preferredEdge:NSRectEdgeMaxX];
     // Native focus makes selectable content and accessibility available; navigation is routed to the shelf.
     [controller.view.window makeKeyWindow];
     if(!controller.keyMonitor) {

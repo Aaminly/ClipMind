@@ -1,6 +1,7 @@
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Controls.Basic
+import QtQuick.Effects
 import QtQuick.Layouts
 import QtQuick.Dialogs
 
@@ -74,6 +75,10 @@ ApplicationWindow {
         if(!history.shareItems(ids,root,anchor)) sharingActive=false
     }
     readonly property bool searching: search.activeFocus || search.text.length>0
+    readonly property var searchTypes: [{id:"data",name:"Unknown"},{id:"image",name:"Image"},{id:"color",name:"Color"},{id:"file",name:"File"},{id:"link",name:"Link"},{id:"text",name:"Text"}]
+    readonly property string typePrefix: search.text.trim().toLowerCase()
+    readonly property var suggestedType: typePrefix ? searchTypes.find(type => type.name.toLowerCase().startsWith(typePrefix)) : null
+    property string searchType: ""
     property bool pendingSearchPaste: false
     property bool relatedSlotReserved: false
     readonly property bool quickPasteHeld: visible && !panelClosing && desktop && Boolean(desktop.keyboardModifiers & preferences.values.quickPasteModifier)
@@ -96,7 +101,16 @@ ApplicationWindow {
         const id=history.idAt(0); if(id) history.paste(id)
     }
     function acceptSearch() {
-        searchDelay.stop(); history.query=search.text; pendingSearchPaste=true; pasteSearchResult()
+        searchDelay.stop();
+        if(root.suggestedType) { root.applySearch(); return }
+        history.query=search.text; pendingSearchPaste=true; pasteSearchResult()
+    }
+    function applySearch() {
+        const type=root.suggestedType
+        if(root.searchType && !type) history.kindFilter=""
+        root.searchType=type ? type.id : ""
+        if(type) history.kindFilter=type.id
+        history.query=type ? "" : search.text
     }
     property string menuBoard: ""
     property var selection: []
@@ -256,7 +270,35 @@ ApplicationWindow {
                 background: Rectangle { anchors.centerIn: parent; width: 28; height: 28; radius: height/2; color: parent.down ? (root.dark ? "#18ffffff" : "#18000000") : parent.hovered ? root.toolbarHover : "transparent"; border.width: parent.visualFocus ? 1 : 0; border.color: root.accent }
                 onClicked: moreMenu.popup()
             }
-            Timer { id: searchDelay; interval: 100; onTriggered: history.query=search.text }
+            Timer { id: searchDelay; interval: 100; onTriggered: root.applySearch() }
+            RectangularShadow {
+                objectName: "typeSuggestionShadow"
+                visible: typeSuggestion.visible
+                x: typeSuggestion.x; y: typeSuggestion.y; width: typeSuggestion.width; height: typeSuggestion.height; z: 19
+                radius: 10; blur: 9; spread: 0; offset: Qt.vector2d(0,2)
+                color: root.dark ? "#50000000" : "#30000000"
+            }
+            Rectangle {
+                id: typeSuggestion; objectName: "searchTypeSuggestion"
+                property string typeName: root.suggestedType ? root.suggestedType.name : ""
+                visible: search.activeFocus && !!root.suggestedType
+                x: navigation.x+search.x-8; y: 43; width: 120; height: 34; z: 20
+                radius: 10; border.width: 1; border.color: root.dark ? "#55575a" : "#878b90"
+                gradient: Gradient {
+                    GradientStop { position: 0; color: root.dark ? "#f0212325" : "#f9f9fafb" }
+                    GradientStop { position: 1; color: root.dark ? "#e5181a1c" : "#f3f2f3f5" }
+                }
+                Rectangle { anchors.fill: parent; anchors.margins: 1; radius: 9; color: "transparent"; border.width: 1; border.color: root.dark ? "#19ffffff" : "#27ffffff" }
+                Row {
+                    x: 14; anchors.verticalCenter: parent.verticalCenter; spacing: 8
+                    Image { visible: !!root.suggestedType && root.suggestedType.id==="image"; source: root.dark ? "icons/image.svg" : "icons/image-light.svg"; width: visible ? 16 : 0; height: 16; sourceSize: Qt.size(32,32) }
+                    Text { visible: !root.suggestedType || root.suggestedType.id!=="image"; text: root.suggestedType && root.suggestedType.id==="color" ? "●" : root.suggestedType && root.suggestedType.id==="link" ? "↗" : "▤"; color: root.ink; font.pixelSize: 17 }
+                    Text { text: typeSuggestion.typeName; color: root.dark ? "#e7e8e9" : root.ink; font.family: systemUiFont.family; font.pixelSize: 15; font.weight: Font.Medium }
+                }
+                TapHandler { onTapped: { root.applySearch(); cards.forceActiveFocus() } }
+                Accessible.role: Accessible.Button
+                Accessible.name: typeSuggestion.typeName
+            }
             Rectangle { anchors.bottom: parent.bottom; x: 8*root.designScale; width: parent.width-16*root.designScale; height: 1; color: root.dark ? "#10ffffff" : "#2435404e" }
             Rectangle { visible: history.paused; width: 6; height: 6; radius: 3; color: "#ffbc4a"; x: 18; anchors.verticalCenter: parent.verticalCenter; Accessible.name: "已暂停记录" }
         }
@@ -441,7 +483,7 @@ ApplicationWindow {
         popupType: Popup.Native
             title: "按类型筛选"
             Repeater {
-                model: [{id:"",name:"全部类型"},{id:"text",name:"文本"},{id:"image",name:"图片"},{id:"file",name:"文件"},{id:"link",name:"链接"},{id:"color",name:"颜色"}]
+                model: [{id:"",name:"全部类型"},{id:"text",name:"文本"},{id:"image",name:"图片"},{id:"file",name:"文件"},{id:"link",name:"链接"},{id:"color",name:"颜色"},{id:"data",name:"未知"}]
                 MenuItem { required property var modelData; text: modelData.name; checkable: true; checked: history.kindFilter===modelData.id; onTriggered: history.kindFilter=modelData.id }
             }
         }

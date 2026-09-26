@@ -162,10 +162,17 @@ void DesktopBridge::poll() {
         }
         if(board.changeCount!=current) return; // Never persist a mixture of two clipboard generations.
         clip.text=string([board stringForType:NSPasteboardTypeString]);
-        if(types.contains("public.file-url")) { clip.kind="file"; clip.text=string([board stringForType:NSPasteboardTypeFileURL]); }
+        if(types.contains("public.file-url")) {
+            clip.kind="file";
+            for(const auto& part:clip.parts) if(part.contains("public.file-url")) {
+                clip.text=fileDisplayUrl(part.value("public.file-url"));
+                clip.title=QUrl(clip.text).fileName();
+                break;
+            }
+        }
         else if(types.contains("public.png") || types.contains("public.tiff") || types.contains("public.jpeg") || types.contains("public.gif")) clip.kind="image";
         else if(!clip.text.isEmpty()) clip.kind=classifyText(clip.text);
-        clip.title=clip.text.simplified().left(100);
+        if(clip.title.isEmpty()) clip.title=clip.text.simplified().left(100);
         if(clip.title.isEmpty()) clip.title=clip.kind=="image"?"图片":clip.kind=="file"?"文件":"剪贴板内容";
         if(!clip.parts.isEmpty()) emit captured(clip);
     }

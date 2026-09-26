@@ -701,6 +701,44 @@ private slots:
                 QVERIFY(window->grabWindow().save(target+"-"+theme+".png"));
             }
     }
+    void typingTypeNameShowsSuggestionAndFiltersCards() {
+        class PreviewProvider:public QQuickImageProvider {
+        public:
+            PreviewProvider():QQuickImageProvider(Image) {}
+            QImage requestImage(const QString&,QSize*,const QSize&) override {QImage image(40,40,QImage::Format_RGB32);image.fill(Qt::darkCyan);return image;}
+        };
+        engine->addImageProvider("clips",new PreviewProvider);
+        engine->addImageProvider("sources",new PreviewProvider);
+        for(const auto& kind:{"data","image","color","file","link"}) {
+            Clip clip; clip.kind=kind; clip.title=kind; clip.parts={{{"text/plain",kind}}};
+            history->capture(clip);
+        }
+        QTRY_COMPARE(history->rowCount(),35);
+        auto* search=named("searchField"); QVERIFY(search);
+        auto* suggestion=named("searchTypeSuggestion"); QVERIFY(suggestion);
+        search->forceActiveFocus();
+        const QList<QPair<QString,QString>> cases={{"un","data"},{"im","image"},{"co","color"},{"fi","file"},{"li","link"},{"te","text"}};
+        for(const auto& [prefix,kind]:cases) {
+            search->setProperty("text",prefix);
+            QTRY_COMPARE(history->kindFilter(),kind);
+            QTRY_COMPARE(history->rowCount(),kind=="text" ? 30 : 1);
+            QVERIFY(suggestion->isVisible());
+            QCOMPARE(suggestion->property("typeName").toString(),kind=="data" ? QString("Unknown") : kind.left(1).toUpper()+kind.mid(1));
+        }
+        search->setProperty("text","image"); QTRY_COMPARE(history->kindFilter(),QString("image"));
+        QCOMPARE(suggestion->width(),qreal(120));
+        QCOMPARE(suggestion->height(),qreal(34));
+        QVERIFY(named("typeSuggestionShadow"));
+        QVERIFY(named("typeSuggestionShadow")->isVisible());
+        if(auto target=qEnvironmentVariable("CLIPBOARD_TYPE_SEARCH_CAPTURE"); !target.isEmpty())
+            for(const auto& theme:{QString("dark"),QString("light")}) {
+                QVERIFY(settings->setValue("theme",theme)); QTest::qWait(50);
+                QVERIFY(window->grabWindow().save(target+"-"+theme+".png"));
+            }
+        search->setProperty("text","ordinary");
+        QTRY_COMPARE(history->kindFilter(),QString());
+        QVERIFY(!suggestion->isVisible());
+    }
     void sharingAnchorTracksContextCardAfterScrolling() {
         QVERIFY(window->metaObject()->indexOfMethod("shareSelection()")>=0);
         for(const qreal offset:{qreal(0),qreal(264)}) {

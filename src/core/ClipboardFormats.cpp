@@ -87,8 +87,10 @@ QImage clipboardPreview(const Clip& clip,const QSize& requested,QSize* originalS
             const auto value=line.trimmed(); if(value.isEmpty() || value.startsWith('#')) continue;
             urls.append(QUrl::fromEncoded(value));
         }
-        if(urls.size()==1 && urls.first().isLocalFile() && urls.first().host().isEmpty()) {
-            QImageReader reader(urls.first().toLocalFile()); return read(reader);
+        const auto reference=urls.size()==1 && urls.first().toLocalFile().startsWith("/.file/id=");
+        const auto url=reference ? QUrl(clip.text) : urls.size()==1 ? urls.first() : QUrl();
+        if(url.isLocalFile() && url.host().isEmpty()) {
+            QImageReader reader(url.toLocalFile()); return read(reader);
         }
     }
     return {};

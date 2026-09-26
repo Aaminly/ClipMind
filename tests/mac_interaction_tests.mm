@@ -2,11 +2,50 @@
 #include <QWindow>
 #include <QGuiApplication>
 #import <QuartzCore/QuartzCore.h>
+#import <QuickLookUI/QuickLookUI.h>
 #include "platform/DesktopBridge.h"
 #include "platform/MacClipboard.h"
 class MacInteractionTests: public QObject {
     Q_OBJECT
 private slots:
+    void filePreviewResolvesOldFinderReferenceAndFillsBody() {
+        if(QGuiApplication::platformName()!="cocoa") QSKIP("Requires native Quick Look");
+        QTemporaryDir dir; const auto path=dir.filePath("身份验证器 manifest.json");
+        QFile file(path); QVERIFY(file.open(QIODevice::WriteOnly)); file.write("{\"name\":\"test\"}"); file.close();
+        NSURL* reference=[NSURL fileURLWithPath:path.toNSString()].fileReferenceURL; QVERIFY(reference);
+        const QByteArray payload=QString::fromNSString(reference.absoluteString).toUtf8();
+        Clip clip; clip.id="old-file"; clip.kind="file"; clip.title="id=6571367.112762355";
+        clip.text=QString::fromUtf8(payload); clip.parts={{{"public.file-url",payload}}};
+        DesktopBridge bridge; QWindow window; window.resize(800,324); window.show();
+        QVERIFY(bridge.showPreview(clip,&window,QRectF(20,70,240,240),true));
+        auto* native=(__bridge NSView*)reinterpret_cast<void*>(window.winId());
+        QVERIFY(native.window.childWindows.count>0);
+        NSView* popup=native.window.childWindows.firstObject.contentView;
+        auto find=[](auto&& self,NSView* view)->QLPreviewView* {
+            if([view isKindOfClass:QLPreviewView.class]) return (QLPreviewView*)view;
+            for(NSView* child in view.subviews) if(auto* hit=self(self,child)) return hit;
+            return nil;
+        };
+        QLPreviewView* quickLook=find(find,popup); QVERIFY(quickLook);
+        QVERIFY(![quickLook.superview isKindOfClass:NSClipView.class]);
+        QVERIFY(quickLook.frame.size.height>300);
+        bool named=false;
+        for(NSView* child in popup.subviews) if([child isKindOfClass:NSTextField.class])
+            named |= [((NSTextField*)child).stringValue isEqualToString:@"身份验证器 manifest.json"];
+        QVERIFY(named);
+        bridge.closePreview();
+    }
+    void finderFileReferenceDisplaysResolvedNameWithoutChangingPayload() {
+        QTemporaryDir dir;
+        const auto path=dir.filePath("照片 sample.PNG");
+        QFile file(path); QVERIFY(file.open(QIODevice::WriteOnly)); file.write("test"); file.close();
+        NSURL* source=[NSURL fileURLWithPath:path.toNSString()];
+        NSURL* reference=source.fileReferenceURL;
+        QVERIFY(reference);
+        const QByteArray payload=QString::fromNSString(reference.absoluteString).toUtf8();
+        QCOMPARE(QUrl(fileDisplayUrl(payload)).fileName(),QString("照片 sample.PNG"));
+        QCOMPARE(payload,QString::fromNSString(reference.absoluteString).toUtf8());
+    }
     void panelReceivesPointerWithoutChangingDock() {
         if(QGuiApplication::platformName()!="cocoa") QSKIP("Requires native window input");
         const auto original=NSApp.presentationOptions;

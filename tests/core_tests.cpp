@@ -41,6 +41,11 @@ private slots:
             QCOMPARE(preview.size(),QSize(200,100)); QCOMPARE(preview.pixelColor(0,0),QColor(Qt::red)); QCOMPARE(clip.parts,before);
         }
         Clip remote; remote.kind="file"; remote.parts={{{"text/uri-list","https://example.com/image.png"}}}; QVERIFY(clipboardPreview(remote,QSize(200,200)).isNull());
+        Clip reference; reference.kind="file"; reference.text=QUrl::fromLocalFile(path).toString();
+        reference.parts={{{"public.file-url","file:///.file/id=6571367.11015918"}}};
+        const auto payload=reference.parts;
+        QCOMPARE(clipboardPreview(reference,QSize(200,200)).size(),QSize(200,100));
+        QCOMPARE(reference.parts,payload);
     }
 
     void privacyFiltersAreIndependentAndKeepExcludedAppsProtected() {
