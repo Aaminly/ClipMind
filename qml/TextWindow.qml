@@ -13,6 +13,7 @@ Window {
     property bool readOnly: false
     property url imageSource: ""
     property string itemId: ""
+    property string sizeLabel: ""
     function loadText(content) {
         textEdit.textFormat=readOnly ? TextEdit.PlainText : TextEdit.RichText
         textEdit.text=readOnly ? content : content.replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/\n/g,"<br>")
@@ -67,6 +68,11 @@ Window {
                 Accessible.name: window.readOnly ? "内容预览" : "文本内容"
             }
         }
-        Text { Layout.alignment: Qt.AlignHCenter; text: textEdit.length + " 个字符 · " + window.plainText().split("\n").length + " 行"; font.pixelSize: 11; color: window.dark ? "#9b9b9f" : "#818186" }
+        RowLayout {
+            Layout.fillWidth: true
+            Text { text: textEdit.length + " 个字符 · " + window.plainText().split("\n").length + " 行"; font.pixelSize: 11; color: window.dark ? "#9b9b9f" : "#818186" }
+            Item { Layout.fillWidth: true }
+            Text { visible: window.readOnly; text: window.sizeLabel; font.pixelSize: 11; color: window.dark ? "#9b9b9f" : "#818186" }
+        }
     }
 }

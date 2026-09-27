@@ -6,6 +6,7 @@ Item {
     id: tile
     property int imageRevision: 0
     property string dimensions: ""
+    property string sizeLabel: ""
     required property string clipId
     required property string title
     required property string preview
@@ -99,6 +100,7 @@ Item {
         }
     }
     Text { objectName: "clipMetadata"; visible: ((tile.kind!=="image" && !(tile.kind==="file" && thumbnail.status===Image.Ready)) || tile.dimensions.length>0) && text.length>0; x: tile.horizontalInset; anchors.bottom: parent.bottom; anchors.bottomMargin: 25*tile.unit; text: (tile.kind==="image" || tile.kind==="file") && thumbnail.status===Image.Ready ? tile.dimensions : tile.codeSnippet ? tile.preview.split("\n").length+" 行代码" : tile.kind==="file" ? tile.fileExtension.toUpperCase() : tile.preview.length+(tile.preview.length>=1200 ? "+" : "")+" 个字符"; font.pixelSize: 18*tile.unit; color: tile.secondary }
+    Text { objectName: "itemSize"; visible: tile.sizeLabel.length>0; anchors.right: parent.right; anchors.rightMargin: tile.horizontalInset; anchors.bottom: parent.bottom; anchors.bottomMargin: 25*tile.unit; text: tile.sizeLabel; font.pixelSize: 18*tile.unit; color: tile.secondary }
     Rectangle {
         objectName: "quickPasteBadge"
         visible: tile.showQuickPaste && tile.quickPasteNumber>0 && !tile.renaming

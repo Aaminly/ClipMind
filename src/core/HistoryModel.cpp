@@ -6,6 +6,7 @@
 #include <QTimer>
 #include <QSaveFile>
 #include <QFile>
+#include <QLocale>
 #include <QtConcurrent>
 #include <QFutureWatcher>
 #include <QDrag>
@@ -14,8 +15,8 @@
 #include "ClipboardFormats.h"
 void HistoryModel::refreshFromSync(const QStringList& ids,bool changedBoards) {
     for(const auto& id:ids){
-        imageVersions[id]++;imageDimensions.remove(id);
-        for(int row=0;row<rows.size();++row)if(rows[row].id==id){emit dataChanged(index(row),index(row),{ImageVersion,ImageDimensions});break;}
+        imageVersions[id]++;imageDimensions.remove(id);itemSizes.remove(id);
+        for(int row=0;row<rows.size();++row)if(rows[row].id==id){emit dataChanged(index(row),index(row),{ImageVersion,ImageDimensions,ItemSize});break;}
     }
     if(changedBoards){
         if(!activeBoard.isEmpty()){bool exists=false;for(const auto& board:store.boards())exists |= board.toMap().value("id").toString()==activeBoard;
@@ -50,6 +51,7 @@ QVariant HistoryModel::data(const QModelIndex& index,int role) const {
     case Source:return c.source; case SourceId:return c.sourceId; case Kind:return c.kind; case Pinned:return c.pinned;
     case ImageVersion:return imageVersions.value(c.id);
     case ImageDimensions: {const auto size=imageDimensions.value(c.id);return size.isValid()?QString("%1 × %2").arg(size.width()).arg(size.height()):QString();}
+    case ItemSize:return c.kind=="file"?itemSizes.value(c.id):QLocale().formattedDataSize(c.sizeBytes);
     case Time: {
         const auto minutes=qMax(qint64(0),(QDateTime::currentMSecsSinceEpoch()-c.created)/60000);
         if(minutes<1) return QStringLiteral("刚刚");
@@ -60,12 +62,17 @@ QVariant HistoryModel::data(const QModelIndex& index,int role) const {
     }
 }
 QHash<int,QByteArray> HistoryModel::roleNames() const {
-    return {{Id,"clipId"},{Title,"title"},{Preview,"preview"},{Source,"sourceApp"},{Kind,"kind"},{Time,"timeLabel"},{Pinned,"pinned"},{SourceId,"sourceId"},{ImageVersion,"imageVersion"},{ImageDimensions,"imageDimensions"}};
+    return {{Id,"clipId"},{Title,"title"},{Preview,"preview"},{Source,"sourceApp"},{Kind,"kind"},{Time,"timeLabel"},{Pinned,"pinned"},{SourceId,"sourceId"},{ImageVersion,"imageVersion"},{ImageDimensions,"imageDimensions"},{ItemSize,"itemSize"}};
 }
 void HistoryModel::setImageDimensions(const QString& id,const QSize& size,int revision) {
     if(revision!=imageVersions.value(id) || imageDimensions.value(id)==size) return;
     imageDimensions[id]=size;
     for(int row=0;row<rows.size();++row) if(rows[row].id==id) {emit dataChanged(index(row),index(row),{ImageDimensions});break;}
+}
+void HistoryModel::setItemSize(const QString& id,const QString& size,int revision) {
+    if(revision!=imageVersions.value(id) || itemSizes.value(id)==size) return;
+    itemSizes[id]=size;
+    for(int row=0;row<rows.size();++row) if(rows[row].id==id) {emit dataChanged(index(row),index(row),{ItemSize});break;}
 }
 bool HistoryModel::canFetchMore(const QModelIndex& parent) const { return !parent.isValid() && more && !searchBusy; }
 void HistoryModel::fetchMore(const QModelIndex& parent) {
@@ -120,6 +127,7 @@ void HistoryModel::applySemanticResults() {
         ids.insert(c.id);c.title=hit.value("title").toString();c.text=hit.value("preview").toString().left(1200);
         c.source=hit.value("sourceApp").toString();c.sourceId=hit.value("sourceId").toString();c.kind=hit.value("kind").toString();
         c.created=hit.value("created").toLongLong();c.pinned=hit.value("pinned").toBool();c.boardId=activeBoard;
+        c.sizeBytes=hit.value("sizeBytes").toLongLong();
         added.append(c);if(added.size()==12) break;
     }
     if(added.isEmpty()) return;
@@ -128,6 +136,7 @@ void HistoryModel::applySemanticResults() {
 QString HistoryModel::kindAt(int index) const {return index>=0 && index<rows.size()?rows[index].kind:QString();}
 QString HistoryModel::idAt(int index) const { return index>=0 && index<rows.size()?rows[index].id:QString(); }
 QString HistoryModel::fullText(const QString& id) { auto c=store.get(id); if(!store.error().isEmpty()) setStatus(store.error()); return c.text; }
+QString HistoryModel::itemSizeText(const QString& id) { return DesktopBridge::itemSizeText(store.get(id)); }
 bool HistoryModel::createText(const QString& text,const QString& html) {
     if(text.isEmpty()) { setStatus("请输入内容"); return false; }
     Clip c; c.text=text; c.title=text.simplified().left(100); c.source="ClipMind"; c.sourceId="tools.ai.clipboard";
@@ -434,6 +443,7 @@ void HistoryModel::updateRows(const QVector<Clip>& next) {
             if(before.source!=after.source) roles.append(Source);
             if(before.sourceId!=after.sourceId) roles.append(SourceId);
             if(before.pinned!=after.pinned) roles.append(Pinned);
+            if(before.sizeBytes!=after.sizeBytes) roles.append(ItemSize);
             rows[row]=after; emit dataChanged(index(row),index(row),roles);
         }
     }

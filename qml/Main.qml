@@ -161,6 +161,7 @@ ApplicationWindow {
         previewOpened=history.showPreview(id,root,Qt.rect(point.x,point.y,item.width,item.height),root.dark)
         if(!previewOpened && Qt.platform.os!=="osx") {
             preview.imageSource=history.kindAt(cards.currentIndex)==="image" ? "image://clips/"+id : ""
+            preview.sizeLabel=history.itemSizeText(id)
             preview.loadText(history.fullText(id));preview.show();preview.raise();preview.requestActivate()
         }
     }
@@ -343,8 +344,10 @@ ApplicationWindow {
             delegate: ClipCard {
                 required property int imageVersion
                 required property string imageDimensions
+                required property string itemSize
                 imageRevision: imageVersion
                 dimensions: imageDimensions
+                sizeLabel: itemSize
                 required property int index
                 width: 240; height: 240
                 unit: root.designScale; itemSpacing: cards.spacing

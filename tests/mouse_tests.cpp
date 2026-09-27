@@ -498,6 +498,11 @@ private slots:
         auto* card=tile(0); QVERIFY(card);
         card->setProperty("kind","file");
         auto* metadata=card->findChild<QQuickItem*>("clipMetadata"); QVERIFY(metadata);
+        auto* size=card->findChild<QQuickItem*>("itemSize"); QVERIFY(size);
+        card->setProperty("sizeLabel","2.5 MB");
+        QCOMPARE(size->property("text").toString(),QString("2.5 MB"));
+        QVERIFY(size->isVisible());
+        QVERIFY(size->x()>metadata->x());
         const QList<QPair<QString,QString>> cases={
             {"11015918",""},{"README",""},{".env",""},{"report.",""},
             {"file:///.file/id=6571367.11015918",""},
@@ -512,6 +517,15 @@ private slots:
                 QCOMPARE(metadata->isVisible(),!extension.isEmpty());
             }
         }
+    }
+    void textCardsShowBytesAtBottomRight() {
+        auto* card=tile(0); QVERIFY(card);
+        card->setProperty("kind","text");
+        card->setProperty("sizeLabel","14 B");
+        auto* size=card->findChild<QQuickItem*>("itemSize"); QVERIFY(size);
+        QVERIFY(size->isVisible());
+        QCOMPARE(size->property("text").toString(),QString("14 B"));
+        QVERIFY(size->x()>card->findChild<QQuickItem*>("clipMetadata")->x());
     }
     void imageCardsHaveThumbnailsWithoutTypeLabels() {
         class PreviewProvider:public QQuickImageProvider {

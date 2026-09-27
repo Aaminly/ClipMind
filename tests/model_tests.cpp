@@ -2,6 +2,7 @@
 #include "core/HistoryModel.h"
 #include "platform/DesktopBridge.h"
 #include <QBuffer>
+#include <QLocale>
 #include "core/ClipboardFormats.h"
 #include <QTextDocument>
 #include <QClipboard>
@@ -10,6 +11,16 @@
 class ModelTests : public QObject {
  Q_OBJECT
 private slots:
+ void everyKindHasContentSize() {
+    HistoryModel model(":memory:",nullptr);
+    QVERIFY(model.createText("中A"));
+    QCOMPARE(model.data(model.index(0),HistoryModel::ItemSize).toString(),QLocale().formattedDataSize(4));
+    QCOMPARE(model.itemSizeText(model.idAt(0)),QLocale().formattedDataSize(4));
+    Clip image;image.kind="image";image.parts={{{"image/png",QByteArray(2048,'x')}}};
+    model.capture(image);
+    QCOMPARE(model.data(model.index(0),HistoryModel::ItemSize).toString(),QLocale().formattedDataSize(encodeParts(image.parts).size()));
+    QCOMPARE(model.itemSizeText(model.idAt(0)),QLocale().formattedDataSize(encodeParts(image.parts).size()));
+ }
  void semanticSearchAppendsWithoutResetOrChangingOriginal() {
     HistoryModel model(":memory:",nullptr);
     QVERIFY(model.createText("Unauthorized: missing bearer token"));const auto related=model.idAt(0);

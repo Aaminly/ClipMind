@@ -8,6 +8,7 @@ using ClipPart = QMap<QString, QByteArray>;
 struct Clip {
     QString id, title, text, source, sourceId, kind, boardId;
     qint64 created = 0;
+    qint64 sizeBytes = 0;
     bool pinned = false;
     QVector<ClipPart> parts;
 };

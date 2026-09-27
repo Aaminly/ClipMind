@@ -33,6 +33,11 @@ private slots:
         for(NSView* child in popup.subviews) if([child isKindOfClass:NSTextField.class])
             named |= [((NSTextField*)child).stringValue isEqualToString:@"身份验证器 manifest.json"];
         QVERIFY(named);
+        const auto size=DesktopBridge::fileSizeText(clip); QVERIFY(size.contains("15"));
+        bool sized=false;
+        for(NSView* child in popup.subviews) if([child isKindOfClass:NSTextField.class])
+            sized |= [((NSTextField*)child).stringValue isEqualToString:size.toNSString()];
+        QVERIFY(sized);
         bridge.closePreview();
     }
     void finderFileReferenceDisplaysResolvedNameWithoutChangingPayload() {
@@ -69,7 +74,8 @@ private slots:
 
     void previewUsesNativePopoverAndEventHitTesting() {
         if(QGuiApplication::platformName()!="cocoa") QSKIP("Requires native popover");
-        DesktopBridge bridge; QWindow window; window.resize(800,280);window.show();
+        DesktopBridge bridge; QWindow window; window.resize(800,280);
+        window.setPosition(300,qMax(0,QGuiApplication::primaryScreen()->availableGeometry().bottom()-window.height()-8));window.show();
         Clip clip;clip.id="preview-test";clip.kind="text";clip.text="中文预览内容";clip.parts={{{"text/plain",clip.text.toUtf8()},{"text/html",("<p style=\"color:#000000\">"+clip.text+"</p>").toUtf8()}}};
         QSignalSpy closed(&bridge,&DesktopBridge::previewClosed);
         QVERIFY(bridge.showPreview(clip,&window,QRectF(30,45,200,220),true));
@@ -77,6 +83,9 @@ private slots:
         auto* native=(__bridge NSView*)reinterpret_cast<void*>(window.winId());
         QVERIFY(native.window.childWindows.count>0);
         NSWindow* popup=native.window.childWindows.firstObject;
+        const NSRect cardTop=[native.window convertRectToScreen:[native convertRect:NSMakeRect(30,45,200,1) toView:nil]];
+        QVERIFY(NSMidY(popup.frame)>NSMidY(cardTop));
+        QVERIFY(qAbs(NSMidX(popup.frame)-NSMidX(cardTop))<80);
         auto textView=[](auto&& self,NSView* view)->NSTextView* {
             if([view isKindOfClass:NSTextView.class]) return (NSTextView*)view;
             for(NSView* child in view.subviews) if(auto* found=self(self,child)) return found;
@@ -84,6 +93,10 @@ private slots:
         };
         auto* text=textView(textView,popup.contentView);QVERIFY(text!=nil);
         QCOMPARE(QString::fromNSString(text.string),clip.text);QVERIFY(!text.editable);QVERIFY(text.selectable);
+        bool sized=false;
+        for(NSView* child in popup.contentView.subviews) if([child isKindOfClass:NSTextField.class])
+            sized |= [((NSTextField*)child).stringValue isEqualToString:DesktopBridge::itemSizeText(clip).toNSString()];
+        QVERIFY(sized);
         const bool dark=[[text.effectiveAppearance bestMatchFromAppearancesWithNames:@[NSAppearanceNameDarkAqua,NSAppearanceNameAqua]] isEqualToString:NSAppearanceNameDarkAqua];QVERIFY(dark);
         __block CGFloat brightness=0;
         [text.effectiveAppearance performAsCurrentDrawingAppearance:^{

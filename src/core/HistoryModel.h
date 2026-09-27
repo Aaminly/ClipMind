@@ -24,7 +24,7 @@ class HistoryModel : public QAbstractListModel {
     Q_PROPERTY(int total READ total NOTIFY totalChanged)
     Q_PROPERTY(int queueCount READ queueCount NOTIFY queueChanged)
 public:
-    enum Role { Id=Qt::UserRole+1, Title, Preview, Source, Kind, Time, Pinned, SourceId, ImageVersion, ImageDimensions };
+    enum Role { Id=Qt::UserRole+1, Title, Preview, Source, Kind, Time, Pinned, SourceId, ImageVersion, ImageDimensions, ItemSize };
     HistoryModel(const QString& path, DesktopBridge* desktop, QObject* parent=nullptr);
     ~HistoryModel() override;
     int pendingCaptures() const {return pendingWrites;}
@@ -32,6 +32,7 @@ public:
     QVariant data(const QModelIndex& index, int role) const override;
     QHash<int,QByteArray> roleNames() const override;
     void setImageDimensions(const QString& id,const QSize& size,int revision=0);
+    void setItemSize(const QString& id,const QString& size,int revision=0);
     bool canFetchMore(const QModelIndex& parent) const override;
     void fetchMore(const QModelIndex& parent) override;
     bool stackRecording() const {return recordingStack;}
@@ -85,6 +86,7 @@ public:
     Q_INVOKABLE bool editPreviewImage(const QString& id,bool dark);
     Q_INVOKABLE bool showPreview(const QString& id,QWindow* window,const QRectF& anchor,bool dark);
     Q_INVOKABLE QString fullText(const QString& id);
+    Q_INVOKABLE QString itemSizeText(const QString& id);
     Q_INVOKABLE QVariantList aiSources(const QStringList& ids);
     Q_INVOKABLE bool useAiResult(const QString& text,bool paste);
     Q_INVOKABLE bool createText(const QString& text,const QString& html = {});
@@ -115,6 +117,7 @@ private:
     void requestLinkPreview(const QString& id,const Clip& clip);
     QHash<QString,int> imageVersions;
     QHash<QString,QSize> imageDimensions;
+    QHash<QString,QString> itemSizes;
     QNetworkAccessManager previewNetwork;
     QSet<QNetworkReply*> previewRequests;
     bool linkPreviews=false;

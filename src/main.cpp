@@ -75,8 +75,10 @@ public:
         QElapsedTimer work;work.start();
         HistoryStore store(path,true);QSize original;
         const auto clipId=id.section('?',0,0);const int revision=id.section("?v=",1).toInt();
-        auto image=clipboardPreview(store.get(clipId),requested,&original);
-        QMetaObject::invokeMethod(model,[model=model,clipId,original,revision] {model->setImageDimensions(clipId,original,revision);});
+        const auto clip=store.get(clipId);
+        auto image=clipboardPreview(clip,requested,&original);
+        const auto itemSize=DesktopBridge::itemSizeText(clip);
+        QMetaObject::invokeMethod(model,[model=model,clipId,original,itemSize,revision] {model->setImageDimensions(clipId,original,revision);model->setItemSize(clipId,itemSize,revision);});
         if(startupProfile) qInfo()<<"STARTUP thumbnail_ms"<<work.elapsed();
         if(size) *size=image.size();return image;
     }

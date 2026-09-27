@@ -114,7 +114,7 @@ bool SemanticStore::put(const QVariantList& chunks,const QVariantList& vectors) 
 QVariantList SemanticStore::search(const QVariantList& values,const QString& board,const QString& kind,bool pinned,const QString& excludeId,int limit,std::shared_ptr<std::atomic_bool> cancel) {
     lastError.clear(); const auto vector=normalized(values); if(vector.isEmpty()) {lastError="Invalid query vector"; return {};}
     QSqlQuery q(db);
-    q.prepare("SELECT c.id,c.title,substr(c.text,1,1200),c.source,c.source_id,c.kind,c.created,c.pinned,e.vector,s.version FROM semantic_chunks e JOIN clips c ON c.id=e.id JOIN semantic_state s ON s.id=e.id WHERE c.deleted=0 AND (?='' OR c.board_id=?) AND (?='' OR c.kind=?) AND (?=0 OR c.pinned=1) AND c.id<>? ORDER BY c.created DESC,c.rowid DESC");
+    q.prepare("SELECT c.id,c.title,substr(c.text,1,1200),c.source,c.source_id,c.kind,c.created,c.pinned,e.vector,s.version,CASE WHEN c.kind IN ('image','data') THEN (SELECT length(data) FROM payloads WHERE id=c.id) ELSE length(CAST(c.text AS BLOB)) END FROM semantic_chunks e JOIN clips c ON c.id=e.id JOIN semantic_state s ON s.id=e.id WHERE c.deleted=0 AND (?='' OR c.board_id=?) AND (?='' OR c.kind=?) AND (?=0 OR c.pinned=1) AND c.id<>? ORDER BY c.created DESC,c.rowid DESC");
     for(const auto& s:{board,board,kind,kind}) q.addBindValue(s.isNull()?QString(""):s); q.addBindValue(pinned); q.addBindValue(excludeId.isNull()?QString(""):excludeId);
     if(!q.exec()) {lastError=q.lastError().text(); return {};}
     // ponytail: exact vector scan is off-thread and cancellable; add ANN only if measured history sizes demand it.
@@ -132,7 +132,7 @@ QVariantList SemanticStore::search(const QVariantList& values,const QString& boa
         score/=std::sqrt(norm);
         score=qBound(-1.,score,1.); const auto id=q.value(0).toString();
         if(best.contains(id) && best[id]["score"].toDouble()>=score) continue;
-        best[id]={{"id",id},{"title",q.value(1)},{"preview",q.value(2).toString().left(1200)},{"sourceApp",q.value(3)},{"sourceId",q.value(4)},{"kind",q.value(5)},{"created",q.value(6)},{"pinned",q.value(7).toBool()},{"score",score},{"version",q.value(9)}};
+        best[id]={{"id",id},{"title",q.value(1)},{"preview",q.value(2).toString().left(1200)},{"sourceApp",q.value(3)},{"sourceId",q.value(4)},{"kind",q.value(5)},{"created",q.value(6)},{"pinned",q.value(7).toBool()},{"score",score},{"version",q.value(9)},{"sizeBytes",q.value(10)}};
     }
     auto sorted=best.values(); std::sort(sorted.begin(),sorted.end(),[](const auto& a,const auto& b){const double sa=a["score"].toDouble(),sb=b["score"].toDouble(); if(sa!=sb) return sa>sb; const auto ca=a["created"].toLongLong(),cb=b["created"].toLongLong(); return ca!=cb?ca>cb:a["id"].toString()<b["id"].toString();});
     QVariantList result; for(int i=0;i<qMin(qBound(1,limit,500),int(sorted.size()));++i) result.append(sorted[i]); return result;

@@ -4,6 +4,39 @@
 #include <QWindow>
 #include <QScreen>
 #include <QKeyEvent>
+#include <QFileInfo>
+#include <QLocale>
+#include <QUrl>
+#ifdef Q_OS_MACOS
+QString fileDisplayUrl(const QByteArray& fileUrl);
+#endif
+
+QString DesktopBridge::fileSizeText(const Clip& clip) {
+    if(clip.kind!="file") return {};
+    qint64 total=0; bool found=false;
+    for(const auto& part:clip.parts) {
+        const auto data=part.value("text/uri-list",part.value("public.file-url"));
+        for(const auto& line:data.split('\n')) {
+            const auto value=line.trimmed(); if(value.isEmpty() || value.startsWith('#')) continue;
+            auto url=QUrl::fromEncoded(value);
+#ifdef Q_OS_MACOS
+            if(value.startsWith("file:///.file/id=")) url=QUrl(fileDisplayUrl(value));
+#endif
+            if(!url.isLocalFile()) return {};
+            const QFileInfo file(url.toLocalFile()); if(!file.isFile()) return {};
+            total+=file.size(); found=true;
+        }
+    }
+    return found?QLocale().formattedDataSize(total):QString();
+}
+
+QString DesktopBridge::itemSizeText(const Clip& clip) {
+    if(clip.kind=="file") return fileSizeText(clip);
+    const auto bytes=(clip.kind=="image" || clip.kind=="data")
+        ? (clip.sizeBytes>0?clip.sizeBytes:encodeParts(clip.parts).size())
+        : clip.text.toUtf8().size();
+    return QLocale().formattedDataSize(bytes);
+}
 
 void DesktopBridge::configureRendering() {
 #ifdef Q_OS_MACOS

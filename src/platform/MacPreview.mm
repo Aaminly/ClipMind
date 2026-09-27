@@ -41,6 +41,7 @@ static NSString* ns(const QString& value) { return value.toNSString(); }
 @property(nonatomic) NSScrollView* scroll;
 @property(nonatomic) NSTextField* heading;
 @property(nonatomic) NSTextField* footer;
+@property(nonatomic) NSTextField* fileSize;
 @property(nonatomic) QLPreviewView* quickLook;
 @property(nonatomic) NSSharingServicePicker* sharing;
 @property(nonatomic) id keyMonitor;
@@ -74,7 +75,11 @@ static NSString* ns(const QString& value) { return value.toNSString(); }
     self.scroll.autohidesScrollers=YES;[self.view addSubview:self.scroll];
     self.footer=[NSTextField labelWithString:@""];self.footer.frame=NSMakeRect(12,7,576,17);
     self.footer.autoresizingMask=NSViewWidthSizable;self.footer.font=[NSFont systemFontOfSize:11];
-    self.footer.textColor=NSColor.secondaryLabelColor;[self.view addSubview:self.footer];
+    self.footer.textColor=NSColor.secondaryLabelColor;self.footer.lineBreakMode=NSLineBreakByTruncatingMiddle;[self.view addSubview:self.footer];
+    self.fileSize=[NSTextField labelWithString:@""];self.fileSize.frame=NSMakeRect(480,7,108,17);
+    self.fileSize.autoresizingMask=NSViewMinXMargin;self.fileSize.alignment=NSTextAlignmentRight;
+    self.fileSize.font=[NSFont systemFontOfSize:11];self.fileSize.textColor=NSColor.secondaryLabelColor;
+    [self.view addSubview:self.fileSize];
 }
 - (void)action:(NSButton*)sender {
     if(!self.bridge) return;
@@ -109,6 +114,9 @@ bool DesktopBridge::showPreview(const Clip& clip,QWindow* window,const QRectF& r
     controller.scroll.hidden=NO;
     NSView* anchor=(__bridge NSView*)reinterpret_cast<void*>(window->winId());
     controller.anchor=anchor;controller.clipId=ns(clip.id);
+    const auto itemSize=DesktopBridge::itemSizeText(clip);
+    controller.fileSize.stringValue=ns(itemSize);
+    controller.footer.frame=NSMakeRect(12,7,controller.view.bounds.size.width-(itemSize.isEmpty()?24:132),17);
     controller.scroll.magnification=1;controller.scroll.allowsMagnification=NO;
     controller.scroll.contentView=[[NSClipView alloc] initWithFrame:controller.scroll.contentView.frame];controller.scroll.contentView.drawsBackground=NO;
     controller.view.appearance=[NSAppearance appearanceNamed:dark?NSAppearanceNameDarkAqua:NSAppearanceNameAqua];
@@ -184,9 +192,9 @@ bool DesktopBridge::showPreview(const Clip& clip,QWindow* window,const QRectF& r
         controller.quickLook.autoresizingMask=NSViewWidthSizable|NSViewHeightSizable;
         [controller.view addSubview:controller.quickLook];
     } else controller.scroll.documentView=document;
-    NSRect target=NSMakeRect(rect.x()+rect.width(),anchor.isFlipped?rect.y()+rect.height()*0.9:anchor.bounds.size.height-rect.y()-rect.height()*0.9,1,1);
+    NSRect target=NSMakeRect(rect.x(),anchor.isFlipped?rect.y():anchor.bounds.size.height-rect.y(),rect.width(),1);
     if(controller.popover.shown) {controller.popover.positioningRect=target;}
-    else [controller.popover showRelativeToRect:target ofView:anchor preferredEdge:NSRectEdgeMaxX];
+    else [controller.popover showRelativeToRect:target ofView:anchor preferredEdge:anchor.isFlipped?NSRectEdgeMinY:NSRectEdgeMaxY];
     // Native focus makes selectable content and accessibility available; navigation is routed to the shelf.
     [controller.view.window makeKeyWindow];
     if(!controller.keyMonitor) {

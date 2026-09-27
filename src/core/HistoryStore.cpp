@@ -90,7 +90,8 @@ Clip HistoryStore::get(const QString& id) const {
     q.prepare("SELECT c.id,title,text,source,source_id,kind,created,pinned,board_id,data FROM clips c JOIN payloads p ON c.id=p.id WHERE c.id=? AND deleted=0"); q.addBindValue(id);
     if (!q.exec()) { lastError=q.lastError().text(); return {}; }
     if (!q.next()) return {};
-    auto c=readClip(q); c.parts=decodeParts(q.value(9).toByteArray());
+    auto c=readClip(q);const auto payload=q.value(9).toByteArray();c.parts=decodeParts(payload);
+    c.sizeBytes=(c.kind=="image" || c.kind=="data")?payload.size():c.text.toUtf8().size();
     if (c.parts.isEmpty()) { lastError="Clipboard payload is corrupt"; return {}; } return c;
 }
 QVector<Clip> HistoryStore::search(const QString& query, bool pinnedOnly, int offset, int limit, const QString& boardId, const QString& kind) const {
@@ -98,7 +99,8 @@ QVector<Clip> HistoryStore::search(const QString& query, bool pinnedOnly, int of
     // ponytail: literal substring scan supports short Chinese; add trigram index when measured data exceeds budget.
     const QString matching="deleted=0 AND (:pins=0 OR pinned=1) AND (:board='' OR board_id=:board) AND (:kind='' OR kind=:kind) AND (:query='' OR instr(lower(text || ' ' || title || ' ' || source),lower(:query))>0)";
     // Collapse legacy/imported duplicates within the current filter, retaining their stored IDs and references.
-    q.prepare("SELECT id,title,substr(text,1,1200),source,source_id,kind,created,pinned,board_id FROM clips c WHERE "+matching+
+    q.prepare("SELECT id,title,substr(text,1,1200),source,source_id,kind,created,pinned,board_id,"
+              "CASE WHEN kind IN ('image','data') THEN (SELECT length(data) FROM payloads WHERE id=c.id) ELSE length(CAST(text AS BLOB)) END FROM clips c WHERE "+matching+
               " AND id=(SELECT id FROM clips WHERE hash=c.hash AND "+matching+" ORDER BY created DESC,rowid DESC LIMIT 1) ORDER BY created DESC,rowid DESC LIMIT :limit OFFSET :offset");
     q.bindValue(":pins",pinnedOnly);
     q.bindValue(":board",boardId.isNull()?QString(""):boardId);
@@ -106,7 +108,7 @@ QVector<Clip> HistoryStore::search(const QString& query, bool pinnedOnly, int of
     q.bindValue(":query",query.isNull()?QString(""):query);
     q.bindValue(":limit",qBound(1,limit,500)); q.bindValue(":offset",qMax(0,offset));
     if (!q.exec()) { lastError=q.lastError().text(); return {}; }
-    while (q.next()) rows.append(readClip(q)); return rows;
+    while (q.next()) {auto c=readClip(q);c.sizeBytes=q.value(9).toLongLong();rows.append(c);} return rows;
 }
 bool HistoryStore::setPinned(const QString& id, bool pinned) {
     lastError.clear(); QSqlQuery q(db); q.prepare("UPDATE clips SET pinned=?,board_id=CASE WHEN ?=0 THEN '' ELSE board_id END WHERE id=? AND deleted=0"); q.addBindValue(pinned); q.addBindValue(pinned); q.addBindValue(id);

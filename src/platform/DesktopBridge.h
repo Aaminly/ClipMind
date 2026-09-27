@@ -44,6 +44,8 @@ public:
     int keyboardModifiers() const { return heldModifiers; }
     static QPair<QString,QString> recognize(const QImage& image);
     static QImage sourceIcon(const QString& sourceId);
+    static QString fileSizeText(const Clip& clip);
+    static QString itemSizeText(const Clip& clip);
     void setPaused(bool value);
     void requestShow();
     void togglePanel(QWindow* window);
