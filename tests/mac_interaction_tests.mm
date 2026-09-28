@@ -3,11 +3,19 @@
 #include <QGuiApplication>
 #import <QuartzCore/QuartzCore.h>
 #import <QuickLookUI/QuickLookUI.h>
+#import <ApplicationServices/ApplicationServices.h>
 #include "platform/DesktopBridge.h"
 #include "platform/MacClipboard.h"
 class MacInteractionTests: public QObject {
     Q_OBJECT
 private slots:
+    void missingPastePermissionOpensSettings() {
+        if(AXIsProcessTrusted()) QSKIP("Requires missing accessibility permission");
+        DesktopBridge bridge;
+        QVERIFY(!bridge.canPaste());
+        QCOMPARE(bridge.lastError(),QString("已打开辅助功能设置，请开启 ClipMind 后重新粘贴"));
+        QTRY_VERIFY([NSRunningApplication runningApplicationsWithBundleIdentifier:@"com.apple.systempreferences"].count>0);
+    }
     void filePreviewResolvesOldFinderReferenceAndFillsBody() {
         if(QGuiApplication::platformName()!="cocoa") QSKIP("Requires native Quick Look");
         QTemporaryDir dir; const auto path=dir.filePath("身份验证器 manifest.json");

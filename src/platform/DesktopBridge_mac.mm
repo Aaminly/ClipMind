@@ -192,7 +192,11 @@ bool DesktopBridge::write(const Clip& clip,bool plain) {
 }
 bool DesktopBridge::canPaste() {
     error.clear(); auto* s=static_cast<MacState*>(native);
-    if(!AXIsProcessTrusted()) { error="直接粘贴需要在系统设置 → 隐私与安全性 → 辅助功能中允许 ClipMind；也可使用“复制”"; return false; }
+    if(!AXIsProcessTrusted()) {
+        const BOOL opened=[NSWorkspace.sharedWorkspace openURL:[NSURL URLWithString:@"x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility"]];
+        error=opened?"已打开辅助功能设置，请开启 ClipMind 后重新粘贴":"请在系统设置 → 隐私与安全性 → 辅助功能中开启 ClipMind";
+        return false;
+    }
     auto* target=[NSRunningApplication runningApplicationWithProcessIdentifier:s->target];
     if(!target || target.terminated) { error="没有可返回的应用，请从目标应用用快捷键呼出"; return false; }
     return true;
