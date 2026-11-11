@@ -66,9 +66,19 @@ class MouseTests : public QObject {
 private slots:
     void relatedAreaKeepsCardGeometryInBothThemes() {
         auto* related=named("relatedClips");QVERIFY(related);
-        const QVariantList records{QVariantMap{{"id","first"},{"title","登录请求"},{"preview","Authorization: Bearer …"},{"sourceApp","VS Code"}},QVariantMap{{"id","second"},{"title","认证处理"},{"preview","检查请求头中的令牌是否已过期"},{"sourceApp","浏览器"}}};
+        const QString longToken="{\n  \"id_token\": \"eyJhbGciOiJSUzI1NiIsImtpZCI6IkxvbmdVbmJyb2tlblRva2VuVGhhdE11c3ROZXZlckxlYXZlVGhlUmVsYXRlZENsaXBBcmVh\"\n}";
+        const QVariantList records{QVariantMap{{"id","first"},{"title","登录请求"},{"preview",longToken},{"sourceApp","VS Code"}},QVariantMap{{"id","second"},{"title","认证处理"},{"preview","检查请求头中的令牌是否已过期"},{"sourceApp","浏览器"}}};
         related->setProperty("records",records);window->setProperty("relatedSlotReserved",true);
         QTRY_VERIFY(related->isVisible());QCOMPARE(tile(0)->width(),240.);
+        const auto oneLinePreview=longToken.simplified();
+        auto findText=[&](auto&& self,QQuickItem* item)->QQuickItem* {
+            if(item->property("text").toString()==oneLinePreview) return item;
+            for(auto* child:item->childItems()) if(auto* hit=self(self,child)) return hit;
+            return nullptr;
+        };
+        auto* preview=findText(findText,related);QVERIFY(preview);
+        const auto previewRight=preview->mapToItem(related,QPointF(preview->width(),0)).x();
+        QVERIFY2(previewRight<=related->width(),qPrintable(QString("related preview ends at %1 outside width %2").arg(previewRight).arg(related->width())));
         const auto x=list->x();QVERIFY(x>=270);const auto current=list->property("currentIndex");
         for(bool dark:{true,false}) {
             settings->setValue("theme",dark?"dark":"light");

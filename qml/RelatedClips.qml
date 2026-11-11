@@ -32,7 +32,7 @@ Item {
                 background:Rectangle {radius:6;color:entry.down||entry.activeFocus?(root.dark?"#2e629be8":"#302f6fb3"):entry.hovered?(root.dark?"#12ffffff":"#10000000"):"transparent"}
                 contentItem:Column {
                     spacing:3
-                    Text {width:parent.width;text:entry.modelData.preview;textFormat:Text.PlainText;elide:Text.ElideRight;color:root.ink;font.pixelSize:12}
+                    Text {width:parent.width;text:String(entry.modelData.preview||"").trim().replace(/\s+/g," ");textFormat:Text.PlainText;elide:Text.ElideRight;color:root.ink;font.pixelSize:12}
                     Text {width:parent.width;text:entry.modelData.sourceApp;textFormat:Text.PlainText;elide:Text.ElideRight;color:root.muted;font.pixelSize:10}
                 }
             }
