@@ -60,6 +60,38 @@ static constexpr CGFloat glassOverflow=16;
 }
 @end
 
+@interface AccessibilityDragIconView : NSImageView <NSDraggingSource>
+@property(nonatomic,strong) NSURL* bundleURL;
+@property(nonatomic) NSPoint pressPoint;
++ (NSURL*)validApplicationURL:(NSURL*)root executableURL:(NSURL*)executable;
+@end
+@implementation AccessibilityDragIconView
++ (NSURL*)validApplicationURL:(NSURL*)root executableURL:(NSURL*)executable {
+    root=root.URLByStandardizingPath; executable=executable.URLByStandardizingPath;
+    BOOL directory=NO;
+    if(!root.fileURL || ![root.pathExtension.lowercaseString isEqualToString:@"app"] ||
+       ![NSFileManager.defaultManager fileExistsAtPath:root.path isDirectory:&directory] || !directory ||
+       !executable.fileURL || ![NSFileManager.defaultManager isExecutableFileAtPath:executable.path]) return nil;
+    NSArray<NSString*>* base=root.path.pathComponents;
+    NSArray<NSString*>* path=executable.path.pathComponents;
+    if(path.count<=base.count) return nil;
+    for(NSUInteger i=0;i<base.count;++i) if(![base[i] isEqualToString:path[i]]) return nil;
+    return root;
+}
+- (BOOL)acceptsFirstMouse:(NSEvent*)event {return YES;}
+- (void)mouseDown:(NSEvent*)event {self.pressPoint=[self convertPoint:event.locationInWindow fromView:nil];}
+- (void)mouseDragged:(NSEvent*)event {
+    if(!self.bundleURL) return;
+    const NSPoint point=[self convertPoint:event.locationInWindow fromView:nil];
+    if(hypot(point.x-self.pressPoint.x,point.y-self.pressPoint.y)<3) return;
+    NSDraggingItem* item=[[NSDraggingItem alloc] initWithPasteboardWriter:self.bundleURL];
+    [item setDraggingFrame:self.bounds contents:self.image];
+    [self beginDraggingSessionWithItems:@[item] event:event source:self];
+}
+- (NSDragOperation)draggingSession:(NSDraggingSession*)session sourceOperationMaskForDraggingContext:(NSDraggingContext)context {return NSDragOperationCopy;}
+- (BOOL)ignoreModifierKeysForDraggingSession:(NSDraggingSession*)session {return YES;}
+@end
+
 struct MacState {
     EventHotKeyRef hotkey = nullptr;
     EventHotKeyRef nextHotkey = nullptr;
@@ -73,6 +105,7 @@ struct MacState {
     id globalMouseObserver = nil;
     NSEvent* lastDragEvent = nil;
     ClipboardDragSource* dragSource = nil;
+    NSPanel* accessibilityGuide = nil;
 };
 static QString string(NSString* s) { return s ? QString::fromUtf8(s.UTF8String) : QString(); }
 static NSString* nativeString(const QString& s) { return [NSString stringWithUTF8String:s.toUtf8().constData()]; }
@@ -112,6 +145,8 @@ DesktopBridge::~DesktopBridge() {
     if(s->mouseObserver) [NSEvent removeMonitor:s->mouseObserver];
     if(s->globalMouseObserver) [NSEvent removeMonitor:s->globalMouseObserver];
     if(s->activationObserver) [NSWorkspace.sharedWorkspace.notificationCenter removeObserver:s->activationObserver];
+    [s->accessibilityGuide orderOut:nil]; s->accessibilityGuide.contentView=nil;
+    [s->accessibilityGuide close]; s->accessibilityGuide=nil;
     s->sharingDelegate.bridge=nullptr; s->dragSource.bridge=nullptr;
     delete s;
 }
@@ -190,11 +225,76 @@ bool DesktopBridge::write(const Clip& clip,bool plain) {
         if(!ok) error="写入系统剪贴板失败"; return ok;
     }
 }
+static NSURL* accessibilityBundleURL() {
+    NSBundle* bundle=NSBundle.mainBundle;
+    return [AccessibilityDragIconView validApplicationURL:bundle.bundleURL executableURL:bundle.executableURL];
+}
+void DesktopBridge::showAccessibilityGuide() {
+    @autoreleasepool {
+        auto* s=static_cast<MacState*>(native);
+        if(!s->accessibilityGuide) {
+            const NSRect rect=NSMakeRect(0,0,360,250);
+            auto* panel=[[NSPanel alloc] initWithContentRect:rect
+                                                  styleMask:NSWindowStyleMaskTitled|NSWindowStyleMaskClosable|NSWindowStyleMaskNonactivatingPanel
+                                                    backing:NSBackingStoreBuffered defer:NO];
+            panel.title=@"开启 ClipMind 辅助功能";
+            panel.identifier=@"ClipMindAccessibilityGuide";
+            panel.releasedWhenClosed=NO;
+            panel.hidesOnDeactivate=NO;
+            panel.becomesKeyOnlyIfNeeded=YES;
+            panel.level=NSFloatingWindowLevel;
+
+            auto* content=[[NSView alloc] initWithFrame:rect];
+            panel.contentView=content;
+            auto* title=[NSTextField labelWithString:@"将 ClipMind 拖入辅助功能列表"];
+            title.font=[NSFont systemFontOfSize:16 weight:NSFontWeightSemibold];
+            title.alignment=NSTextAlignmentCenter;
+            auto* detail=[NSTextField wrappingLabelWithString:@"列表已有 ClipMind 时直接开启；没有时，将下方图标拖入列表并开启权限。完成后回到目标应用重新粘贴。"];
+            detail.textColor=NSColor.secondaryLabelColor;
+            detail.alignment=NSTextAlignmentCenter;
+            auto* icon=[[AccessibilityDragIconView alloc] initWithFrame:NSZeroRect];
+            icon.identifier=@"ClipMindAccessibilityDragIcon";
+            icon.accessibilityLabel=@"可拖动的 ClipMind 应用";
+            icon.imageScaling=NSImageScaleProportionallyUpOrDown;
+            icon.bundleURL=accessibilityBundleURL();
+            icon.image=icon.bundleURL ? [NSWorkspace.sharedWorkspace iconForFile:icon.bundleURL.path]
+                                      : [NSImage imageWithSystemSymbolName:@"exclamationmark.triangle" accessibilityDescription:nil];
+            icon.alphaValue=icon.bundleURL ? 1 : .45;
+            auto* status=[NSTextField labelWithString:icon.bundleURL ? @"拖动图标到系统设置的辅助功能列表" : @"当前运行程序不是可拖动的 ClipMind.app"];
+            status.textColor=icon.bundleURL ? NSColor.secondaryLabelColor : NSColor.systemRedColor;
+            status.alignment=NSTextAlignmentCenter;
+            for(NSView* view in @[title,detail,icon,status]) {view.translatesAutoresizingMaskIntoConstraints=NO;[content addSubview:view];}
+            [NSLayoutConstraint activateConstraints:@[
+                [title.topAnchor constraintEqualToAnchor:content.topAnchor constant:22],
+                [title.leadingAnchor constraintEqualToAnchor:content.leadingAnchor constant:24],
+                [title.trailingAnchor constraintEqualToAnchor:content.trailingAnchor constant:-24],
+                [detail.topAnchor constraintEqualToAnchor:title.bottomAnchor constant:8],
+                [detail.leadingAnchor constraintEqualToAnchor:content.leadingAnchor constant:28],
+                [detail.trailingAnchor constraintEqualToAnchor:content.trailingAnchor constant:-28],
+                [icon.topAnchor constraintEqualToAnchor:detail.bottomAnchor constant:14],
+                [icon.centerXAnchor constraintEqualToAnchor:content.centerXAnchor],
+                [icon.widthAnchor constraintEqualToConstant:80],
+                [icon.heightAnchor constraintEqualToConstant:80],
+                [status.topAnchor constraintEqualToAnchor:icon.bottomAnchor constant:8],
+                [status.leadingAnchor constraintEqualToAnchor:content.leadingAnchor constant:20],
+                [status.trailingAnchor constraintEqualToAnchor:content.trailingAnchor constant:-20]
+            ]];
+            s->accessibilityGuide=panel;
+        }
+        NSScreen* screen=NSScreen.mainScreen ?: NSScreen.screens.firstObject;
+        if(screen) {
+            const NSRect visible=screen.visibleFrame;
+            [s->accessibilityGuide setFrameTopLeftPoint:NSMakePoint(NSMaxX(visible)-s->accessibilityGuide.frame.size.width-24,NSMaxY(visible)-24)];
+        }
+        [s->accessibilityGuide orderFrontRegardless];
+    }
+}
 bool DesktopBridge::canPaste() {
     error.clear(); auto* s=static_cast<MacState*>(native);
     if(!AXIsProcessTrusted()) {
+        showAccessibilityGuide();
         const BOOL opened=[NSWorkspace.sharedWorkspace openURL:[NSURL URLWithString:@"x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility"]];
-        error=opened?"已打开辅助功能设置，请开启 ClipMind 后重新粘贴":"请在系统设置 → 隐私与安全性 → 辅助功能中开启 ClipMind";
+        error=opened?"请将引导窗中的 ClipMind 拖入辅助功能列表并开启，然后回到目标应用重新粘贴":"请打开系统设置 → 隐私与安全性 → 辅助功能，将引导窗中的 ClipMind 拖入列表并开启";
         return false;
     }
     auto* target=[NSRunningApplication runningApplicationWithProcessIdentifier:s->target];

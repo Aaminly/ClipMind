@@ -77,6 +77,10 @@ signals:
     void nextRequested();
     void problem(const QString& message);
 private:
+#ifdef Q_OS_MACOS
+    friend class MacInteractionTests;
+    void showAccessibilityGuide();
+#endif
     bool eventFilter(QObject* watched,QEvent* event) override;
     int heldModifiers=0;
     void poll();

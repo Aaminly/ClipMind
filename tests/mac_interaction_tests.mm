@@ -6,15 +6,64 @@
 #import <ApplicationServices/ApplicationServices.h>
 #include "platform/DesktopBridge.h"
 #include "platform/MacClipboard.h"
+@interface AccessibilityDragIconView : NSImageView <NSDraggingSource>
+@property(nonatomic,strong) NSURL* bundleURL;
++ (NSURL*)validApplicationURL:(NSURL*)root executableURL:(NSURL*)executable;
+@end
 class MacInteractionTests: public QObject {
     Q_OBJECT
 private slots:
-    void missingPastePermissionOpensSettings() {
-        if(AXIsProcessTrusted()) QSKIP("Requires missing accessibility permission");
-        DesktopBridge bridge;
-        QVERIFY(!bridge.canPaste());
-        QCOMPARE(bridge.lastError(),QString("已打开辅助功能设置，请开启 ClipMind 后重新粘贴"));
-        QTRY_VERIFY([NSRunningApplication runningApplicationsWithBundleIdentifier:@"com.apple.systempreferences"].count>0);
+    void missingPastePermissionShowsReusableDragGuide() {
+        const auto guides=[] {
+            NSMutableArray<NSPanel*>* result=[NSMutableArray array];
+            for(NSWindow* window in NSApp.windows)
+                if([window.identifier isEqualToString:@"ClipMindAccessibilityGuide"] && [window isKindOfClass:NSPanel.class])
+                    [result addObject:(NSPanel*)window];
+            return result;
+        };
+        __weak NSPanel* guide=nil;
+        @autoreleasepool {
+            DesktopBridge bridge;
+            bridge.showAccessibilityGuide();
+            QTRY_COMPARE(guides().count,NSUInteger(1));
+            NSPanel* current=guides().firstObject; guide=current; QVERIFY(current.visible);
+            auto find=[](auto&& self,NSView* view)->NSView* {
+                if([view.identifier isEqualToString:@"ClipMindAccessibilityDragIcon"]) return view;
+                for(NSView* child in view.subviews) if(auto* hit=self(self,child)) return hit;
+                return nil;
+            };
+            NSView* icon=find(find,current.contentView); QVERIFY(icon);
+            QVERIFY([icon valueForKey:@"bundleURL"]==nil); // The test executable must not masquerade as ClipMind.app.
+            [current close]; QVERIFY(!current.visible);
+            bridge.showAccessibilityGuide();
+            QTRY_COMPARE(guides().count,NSUInteger(1));
+            QVERIFY(guides().firstObject==current); QVERIFY(current.visible);
+            if(!AXIsProcessTrusted()) {
+                QVERIFY(!bridge.canPaste());
+                QVERIFY(bridge.lastError().contains("拖入辅助功能列表"));
+                QTRY_VERIFY([NSRunningApplication runningApplicationsWithBundleIdentifier:@"com.apple.systempreferences"].count>0);
+            }
+        }
+        QTRY_VERIFY(guide==nil);
+        QTRY_COMPARE(guides().count,NSUInteger(0));
+    }
+    void validAccessibilityApplicationUsesCopyDrag() {
+        QTemporaryDir dir; QVERIFY(dir.isValid());
+        const auto root=dir.filePath("ClipMind.app");
+        const auto executable=root+"/Contents/MacOS/ClipMind";
+        const auto outside=dir.filePath("ClipMind.app-other/Contents/MacOS/ClipMind");
+        const auto makeExecutable=[](const QString& path) {
+            if(!QDir().mkpath(QFileInfo(path).path())) return false;
+            QFile file(path); if(!file.open(QIODevice::WriteOnly) || file.write("test")!=4) return false; file.close();
+            return file.setPermissions(QFile::ReadOwner|QFile::WriteOwner|QFile::ExeOwner);
+        };
+        QVERIFY(makeExecutable(executable)); QVERIFY(makeExecutable(outside));
+        NSURL* rootURL=[NSURL fileURLWithPath:root.toNSString()];
+        NSURL* executableURL=[NSURL fileURLWithPath:executable.toNSString()];
+        QCOMPARE(QString::fromNSString([AccessibilityDragIconView validApplicationURL:rootURL executableURL:executableURL].path),root);
+        QVERIFY([AccessibilityDragIconView validApplicationURL:rootURL executableURL:[NSURL fileURLWithPath:outside.toNSString()]]==nil);
+        auto* icon=[[AccessibilityDragIconView alloc] initWithFrame:NSZeroRect];
+        QCOMPARE([icon draggingSession:(NSDraggingSession*)icon sourceOperationMaskForDraggingContext:NSDraggingContextOutsideApplication],NSDragOperationCopy);
     }
     void filePreviewResolvesOldFinderReferenceAndFillsBody() {
         if(QGuiApplication::platformName()!="cocoa") QSKIP("Requires native Quick Look");
