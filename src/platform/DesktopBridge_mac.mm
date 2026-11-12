@@ -4,10 +4,12 @@
 #include "core/AppSettings.h"
 #include "MacClipboard.h"
 #include <QDateTime>
+#include <QDeadlineTimer>
 #include <QImage>
 #include <QKeySequence>
 #include <QUrl>
 #include <QBuffer>
+#include <utility>
 #import <Vision/Vision.h>
 #import <AppKit/AppKit.h>
 #import <QuartzCore/QuartzCore.h>
@@ -60,7 +62,13 @@ static constexpr CGFloat glassOverflow=16;
 }
 @end
 
-@interface AccessibilityDragIconView : NSImageView <NSDraggingSource>
+@interface AccessibilityGuideButton : NSButton
+@end
+@implementation AccessibilityGuideButton
+- (BOOL)acceptsFirstMouse:(NSEvent*)event {return YES;}
+@end
+
+@interface AccessibilityDragIconView : NSImageView <NSDraggingSource,NSWindowDelegate>
 @property(nonatomic,strong) NSURL* bundleURL;
 @property(nonatomic) NSPoint pressPoint;
 + (NSURL*)validApplicationURL:(NSURL*)root executableURL:(NSURL*)executable;
@@ -89,7 +97,12 @@ static constexpr CGFloat glassOverflow=16;
     [self beginDraggingSessionWithItems:@[item] event:event source:self];
 }
 - (NSDragOperation)draggingSession:(NSDraggingSession*)session sourceOperationMaskForDraggingContext:(NSDraggingContext)context {return NSDragOperationCopy;}
+- (void)draggingSession:(NSDraggingSession*)session endedAtPoint:(NSPoint)point operation:(NSDragOperation)operation {
+    if(operation!=NSDragOperationNone) [self.window orderOut:nil];
+}
 - (BOOL)ignoreModifierKeysForDraggingSession:(NSDraggingSession*)session {return YES;}
+- (void)hideGuide:(id)sender {[self.window orderOut:nil];}
+- (BOOL)windowShouldClose:(NSWindow*)sender {[sender orderOut:nil];return NO;}
 @end
 
 struct MacState {
@@ -97,6 +110,7 @@ struct MacState {
     EventHotKeyRef nextHotkey = nullptr;
     EventHandlerRef handler = nullptr;
     pid_t target = 0;
+    pid_t pasteTarget = 0;
     pid_t lastExternal = 0;
     NSSharingServicePicker* picker = nil;
     ClipboardSharingDelegate* sharingDelegate = nil;
@@ -107,6 +121,11 @@ struct MacState {
     ClipboardDragSource* dragSource = nil;
     NSPanel* accessibilityGuide = nil;
 };
+static bool currentAccessibilityAccess() {return AXIsProcessTrusted();}
+DesktopBridge::PermissionAccessor DesktopBridge::accessibilityAccess=currentAccessibilityAccess;
+void DesktopBridge::resetPermissionAccessors() {
+    accessibilityAccess=currentAccessibilityAccess;
+}
 static QString string(NSString* s) { return s ? QString::fromUtf8(s.UTF8String) : QString(); }
 static NSString* nativeString(const QString& s) { return [NSString stringWithUTF8String:s.toUtf8().constData()]; }
 static OSStatus hotkeyHandler(EventHandlerCallRef, EventRef event, void* user) {
@@ -249,7 +268,7 @@ void DesktopBridge::showAccessibilityGuide() {
             auto* title=[NSTextField labelWithString:@"将 ClipMind 拖入辅助功能列表"];
             title.font=[NSFont systemFontOfSize:16 weight:NSFontWeightSemibold];
             title.alignment=NSTextAlignmentCenter;
-            auto* detail=[NSTextField wrappingLabelWithString:@"列表已有 ClipMind 时直接开启；没有时，将下方图标拖入列表并开启权限。完成后回到目标应用重新粘贴。"];
+            auto* detail=[NSTextField wrappingLabelWithString:@"列表已有 ClipMind 时直接开启；没有时，将下方图标拖入列表。权限变更后请先保存未完成内容，退出并重新打开 ClipMind。"];
             detail.textColor=NSColor.secondaryLabelColor;
             detail.alignment=NSTextAlignmentCenter;
             auto* icon=[[AccessibilityDragIconView alloc] initWithFrame:NSZeroRect];
@@ -263,7 +282,10 @@ void DesktopBridge::showAccessibilityGuide() {
             auto* status=[NSTextField labelWithString:icon.bundleURL ? @"拖动图标到系统设置的辅助功能列表" : @"当前运行程序不是可拖动的 ClipMind.app"];
             status.textColor=icon.bundleURL ? NSColor.secondaryLabelColor : NSColor.systemRedColor;
             status.alignment=NSTextAlignmentCenter;
-            for(NSView* view in @[title,detail,icon,status]) {view.translatesAutoresizingMaskIntoConstraints=NO;[content addSubview:view];}
+            auto* cancel=[[AccessibilityGuideButton alloc] initWithFrame:NSZeroRect];
+            cancel.title=@"取消"; cancel.bezelStyle=NSBezelStyleRounded;
+            cancel.identifier=@"ClipMindAccessibilityCancel"; cancel.target=icon; cancel.action=@selector(hideGuide:);
+            for(NSView* view in @[title,detail,icon,status,cancel]) {view.translatesAutoresizingMaskIntoConstraints=NO;[content addSubview:view];}
             [NSLayoutConstraint activateConstraints:@[
                 [title.topAnchor constraintEqualToAnchor:content.topAnchor constant:22],
                 [title.leadingAnchor constraintEqualToAnchor:content.leadingAnchor constant:24],
@@ -277,8 +299,12 @@ void DesktopBridge::showAccessibilityGuide() {
                 [icon.heightAnchor constraintEqualToConstant:80],
                 [status.topAnchor constraintEqualToAnchor:icon.bottomAnchor constant:8],
                 [status.leadingAnchor constraintEqualToAnchor:content.leadingAnchor constant:20],
-                [status.trailingAnchor constraintEqualToAnchor:content.trailingAnchor constant:-20]
+                [status.trailingAnchor constraintEqualToAnchor:content.trailingAnchor constant:-20],
+                [cancel.topAnchor constraintGreaterThanOrEqualToAnchor:status.bottomAnchor constant:6],
+                [cancel.centerXAnchor constraintEqualToAnchor:content.centerXAnchor],
+                [cancel.bottomAnchor constraintEqualToAnchor:content.bottomAnchor constant:-12]
             ]];
+            panel.delegate=icon;
             s->accessibilityGuide=panel;
         }
         NSScreen* screen=NSScreen.mainScreen ?: NSScreen.screens.firstObject;
@@ -289,29 +315,110 @@ void DesktopBridge::showAccessibilityGuide() {
         [s->accessibilityGuide orderFrontRegardless];
     }
 }
+void DesktopBridge::openAccessibilitySettings() {
+    showAccessibilityGuide();
+    if(![NSWorkspace.sharedWorkspace openURL:[NSURL URLWithString:@"x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility"]]) {
+        error="请打开系统设置 → 隐私与安全性 → 辅助功能"; emit problem(error);
+    }
+}
+bool DesktopBridge::ensurePastePermission() {
+    if(accessibilityAccess()) return true;
+    error="ClipMind 尚未获得辅助功能权限，未执行粘贴；可从菜单栏打开“辅助功能权限…”";
+    return false;
+}
 bool DesktopBridge::canPaste() {
     error.clear(); auto* s=static_cast<MacState*>(native);
-    if(!AXIsProcessTrusted()) {
-        showAccessibilityGuide();
-        const BOOL opened=[NSWorkspace.sharedWorkspace openURL:[NSURL URLWithString:@"x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility"]];
-        error=opened?"请将引导窗中的 ClipMind 拖入辅助功能列表并开启，然后回到目标应用重新粘贴":"请打开系统设置 → 隐私与安全性 → 辅助功能，将引导窗中的 ClipMind 拖入列表并开启";
-        return false;
-    }
+    if(!ensurePastePermission()) return false;
     auto* target=[NSRunningApplication runningApplicationWithProcessIdentifier:s->target];
     if(!target || target.terminated) { error="没有可返回的应用，请从目标应用用快捷键呼出"; return false; }
     return true;
 }
-bool DesktopBridge::sendPaste() {
-    if(!canPaste()) return false;
+bool DesktopBridge::activatePasteTarget() {
+    error.clear();
+    if(!ensurePastePermission()) return false;
     auto* s=static_cast<MacState*>(native);
     auto* target=[NSRunningApplication runningApplicationWithProcessIdentifier:s->target];
-    if(![target activateWithOptions:0]) { error="无法激活目标应用"; return false; }
-    CGEventRef down=CGEventCreateKeyboardEvent(nullptr,kVK_ANSI_V,true);
-    CGEventRef up=CGEventCreateKeyboardEvent(nullptr,kVK_ANSI_V,false);
-    if(!down || !up) { if(down) CFRelease(down); if(up) CFRelease(up); error="无法创建粘贴事件"; return false; }
-    CGEventSetFlags(down,kCGEventFlagMaskCommand); CGEventSetFlags(up,kCGEventFlagMaskCommand);
-    CGEventPostToPid(s->target,down); CGEventPostToPid(s->target,up);
-    CFRelease(down); CFRelease(up); return true; // Submission does not prove target-app acceptance.
+    s->pasteTarget=s->target;
+    if(![target activateWithOptions:0]) {s->pasteTarget=0;error="无法激活目标应用";return false;}
+    return true;
+}
+bool DesktopBridge::isPasteMenuShortcut(const QString& command,quint64 modifiers,bool enabled) {
+    return enabled && command.compare("v",Qt::CaseInsensitive)==0 && modifiers==kAXMenuItemModifierNone;
+}
+namespace {
+struct PasteMenuSearch {AXUIElementRef item=nullptr;int visited=0;bool timedOut=false;bool limited=false;AXError failure=kAXErrorSuccess;QDeadlineTimer deadline{600};};
+
+static CFTypeRef copyAXAttribute(AXUIElementRef element,CFStringRef attribute,PasteMenuSearch& search) {
+    const qint64 remaining=search.deadline.remainingTime();
+    if(remaining<=0) {search.timedOut=true;return nullptr;}
+    AXUIElementSetMessagingTimeout(element,qMin<qint64>(remaining,50)/1000.0);
+    CFTypeRef value=nullptr;
+    const AXError result=AXUIElementCopyAttributeValue(element,attribute,&value);
+    if(search.deadline.hasExpired()) {if(value) CFRelease(value);search.timedOut=true;return nullptr;}
+    if(result==kAXErrorSuccess) return value;
+    if(result!=kAXErrorNoValue && result!=kAXErrorAttributeUnsupported && search.failure==kAXErrorSuccess) search.failure=result;
+    return nullptr;
+}
+static void findPasteMenuItem(AXUIElementRef element,int depth,PasteMenuSearch& search) {
+    if(search.item || search.deadline.hasExpired()) {search.timedOut=search.deadline.hasExpired();return;}
+    if(depth>6 || ++search.visited>128) {search.limited=true;return;}
+    auto role=static_cast<CFStringRef>(copyAXAttribute(element,kAXRoleAttribute,search));
+    if(role && CFGetTypeID(role)==CFStringGetTypeID() && CFEqual(role,kAXMenuItemRole)) {
+        auto command=static_cast<CFStringRef>(copyAXAttribute(element,kAXMenuItemCmdCharAttribute,search));
+        auto modifiers=static_cast<CFNumberRef>(copyAXAttribute(element,kAXMenuItemCmdModifiersAttribute,search));
+        auto enabled=static_cast<CFBooleanRef>(copyAXAttribute(element,kAXEnabledAttribute,search));
+        long long modifierValue=-1;
+        if(modifiers && CFGetTypeID(modifiers)==CFNumberGetTypeID()) CFNumberGetValue(modifiers,kCFNumberLongLongType,&modifierValue);
+        const bool isEnabled=enabled && CFGetTypeID(enabled)==CFBooleanGetTypeID() && CFBooleanGetValue(enabled);
+        if(command && CFGetTypeID(command)==CFStringGetTypeID() && DesktopBridge::isPasteMenuShortcut(string((__bridge NSString*)command),modifierValue,isEnabled))
+            search.item=(AXUIElementRef)CFRetain(element);
+        if(command) CFRelease(command);if(modifiers) CFRelease(modifiers);if(enabled) CFRelease(enabled);
+    }
+    if(role) CFRelease(role);
+    if(search.item) return;
+    auto children=static_cast<CFArrayRef>(copyAXAttribute(element,kAXChildrenAttribute,search));
+    if(!children || CFGetTypeID(children)!=CFArrayGetTypeID()) {if(children) CFRelease(children);return;}
+    for(CFIndex i=0;i<CFArrayGetCount(children) && !search.item;++i) {
+        auto child=static_cast<AXUIElementRef>(const_cast<void*>(CFArrayGetValueAtIndex(children,i)));
+        if(child && CFGetTypeID(child)==AXUIElementGetTypeID()) findPasteMenuItem(child,depth+1,search);
+    }
+    CFRelease(children);
+}
+static bool pressPasteMenuItem(pid_t pid,QString& error) {
+    PasteMenuSearch search;
+    AXUIElementRef app=AXUIElementCreateApplication(pid);
+    auto menu=static_cast<AXUIElementRef>(copyAXAttribute(app,kAXMenuBarAttribute,search));
+    if(menu && CFGetTypeID(menu)==AXUIElementGetTypeID()) findPasteMenuItem(menu,0,search);
+    if(menu) CFRelease(menu);CFRelease(app);
+    if(!search.item) {
+        error=search.timedOut ? "读取目标应用菜单超时，未执行粘贴"
+                             : search.failure!=kAXErrorSuccess ? QStringLiteral("读取目标应用菜单失败（%1），未执行粘贴").arg(search.failure)
+                             : search.limited ? "目标应用菜单超出安全查找范围，未执行粘贴"
+                                              : "目标应用没有可用的粘贴菜单，未执行粘贴";
+        return false;
+    }
+    if(search.deadline.hasExpired()) {CFRelease(search.item);error="读取目标应用菜单超时，未执行粘贴";return false;}
+    auto* target=[NSRunningApplication runningApplicationWithProcessIdentifier:pid];
+    if(!target || target.terminated || NSWorkspace.sharedWorkspace.frontmostApplication.processIdentifier!=pid || !AXIsProcessTrusted()) {
+        CFRelease(search.item);error="执行前目标应用或辅助功能状态已改变，未执行粘贴";return false;
+    }
+    const AXError result=AXUIElementPerformAction(search.item,kAXPressAction);
+    CFRelease(search.item);
+    if(result!=kAXErrorSuccess) {error=QStringLiteral("粘贴菜单执行结果未确认（%1），为避免重复粘贴未自动重试").arg(result);return false;}
+    return true;
+}
+}
+bool DesktopBridge::sendPaste() {
+    auto* s=static_cast<MacState*>(native);
+    const pid_t pid=std::exchange(s->pasteTarget,0);
+    error.clear();
+    if(!ensurePastePermission()) return false;
+    auto* target=[NSRunningApplication runningApplicationWithProcessIdentifier:pid];
+    if(!target || target.terminated) {error="目标应用已关闭，未发送粘贴";return false;}
+    const pid_t frontmost=NSWorkspace.sharedWorkspace.frontmostApplication.processIdentifier;
+    if(!pasteTargetIsFrontmost(pid,frontmost)) {error="目标应用未处于前台，未发送粘贴";return false;}
+    if(!accessibilityAccess()) {error="ClipMind 的辅助功能权限已改变，未执行粘贴";return false;}
+    return pressPasteMenuItem(pid,error);
 }
 
 QImage DesktopBridge::sourceIcon(const QString& sourceId) {

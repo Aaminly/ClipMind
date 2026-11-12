@@ -122,6 +122,10 @@ include(cmake/LocalInference.cmake)
 add_dependencies(AIClipboard clipboard_local_inference)
 add_custom_command(TARGET AIClipboard POST_BUILD COMMAND ${CMAKE_COMMAND} -E copy "$<TARGET_FILE:clipboard_local_inference>" "$<TARGET_FILE_DIR:AIClipboard>/ClipMindLocalInference${CMAKE_EXECUTABLE_SUFFIX}")
 if(APPLE)
+    set_property(TARGET AIClipboard APPEND PROPERTY LINK_DEPENDS
+        "${CMAKE_CURRENT_SOURCE_DIR}/assets/brand/ClipMind.icns"
+        "$<TARGET_FILE:AIClipboardMCP>"
+        "$<TARGET_FILE:clipboard_local_inference>")
     set(CLIPMIND_CODESIGN_IDENTITY "" CACHE STRING "SHA-1 of the fixed development signing certificate")
     if(CLIPMIND_CODESIGN_IDENTITY)
         string(LENGTH "${CLIPMIND_CODESIGN_IDENTITY}" identity_length)
@@ -138,6 +142,13 @@ if(APPLE)
             COMMAND /usr/bin/codesign --force --timestamp=none --sign "${CLIPMIND_CODESIGN_IDENTITY}" "$<TARGET_FILE_DIR:AIClipboard>/AIClipboardMCP"
             COMMAND /usr/bin/codesign --force --timestamp=none --sign "${CLIPMIND_CODESIGN_IDENTITY}" "$<TARGET_FILE_DIR:AIClipboard>/ClipMindLocalInference"
             COMMAND /usr/bin/codesign --force --timestamp=none --sign "${CLIPMIND_CODESIGN_IDENTITY}" "$<TARGET_BUNDLE_DIR:AIClipboard>"
+            COMMAND /usr/bin/codesign --verify --deep --strict "$<TARGET_BUNDLE_DIR:AIClipboard>"
+            VERBATIM)
+    else()
+        add_custom_command(TARGET AIClipboard POST_BUILD
+            COMMAND /usr/bin/codesign --force --timestamp=none --sign - "$<TARGET_FILE_DIR:AIClipboard>/AIClipboardMCP"
+            COMMAND /usr/bin/codesign --force --timestamp=none --sign - "$<TARGET_FILE_DIR:AIClipboard>/ClipMindLocalInference"
+            COMMAND /usr/bin/codesign --force --timestamp=none --sign - "$<TARGET_BUNDLE_DIR:AIClipboard>"
             COMMAND /usr/bin/codesign --verify --deep --strict "$<TARGET_BUNDLE_DIR:AIClipboard>"
             VERBATIM)
     endif()

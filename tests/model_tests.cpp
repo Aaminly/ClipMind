@@ -8,6 +8,14 @@
 #include <QClipboard>
 #include <QTcpServer>
 #include <QTcpSocket>
+class PasteBridge final : public DesktopBridge {
+public:
+    QStringList calls;
+    bool write(const Clip&,bool) override {calls<<"write";return true;}
+    bool canPaste() override {calls<<"canPaste";return true;}
+    bool activatePasteTarget() override {calls<<"activate";return true;}
+    bool sendPaste() override {calls<<"send";return false;}
+};
 class ModelTests : public QObject {
  Q_OBJECT
 private slots:
@@ -93,6 +101,17 @@ private slots:
     QVERIFY(original.isValid()); QCOMPARE(original.row(),0); QCOMPARE(reset.count(),0);
     QVERIFY(model.copy(newer,true)); QCOMPARE(model.idAt(0),newer); QCOMPARE(model.rowCount(),2);
     QVERIFY(!model.copy("missing")); QCOMPARE(model.idAt(0),newer);
+ }
+
+ void failedDelayedPasteKeepsQueueAndHistoryOrder() {
+    PasteBridge desktop; HistoryModel model(":memory:",&desktop);
+    QVERIFY(model.createText("older"));const auto older=model.idAt(0);
+    QVERIFY(model.createText("newer"));const auto newer=model.idAt(0);model.enqueue(older);
+    QSignalSpy finished(&model,&HistoryModel::pasteFinished);
+    QVERIFY(model.pasteNext());QCOMPARE(desktop.calls,QStringList({"canPaste","write","activate"}));
+    QCOMPARE(model.queueCount(),1);QCOMPARE(model.idAt(0),newer);
+    QTRY_COMPARE(finished.count(),1);QCOMPARE(desktop.calls.last(),QString("send"));
+    QCOMPARE(finished.first().first().toBool(),false);QCOMPARE(model.queueCount(),1);QCOMPARE(model.idAt(0),newer);
  }
 
  void refreshingAndCapturingKeepExistingRowsAlive() {

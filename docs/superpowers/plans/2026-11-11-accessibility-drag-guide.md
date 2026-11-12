@@ -39,7 +39,7 @@
 
 - [ ] **Step 1: Write the failing tests**
 
-新增测试验证未授权时只创建一个带稳定 accessibility identifier 的 `NSPanel`；关闭后再次触发会复用并显示；测试宿主没有合法应用 URL 时拖拽视图保持禁用；bridge 析构后面板消失。
+新增测试验证未授权时只创建一个带稳定 accessibility identifier 的 `NSPanel`；取消、标题栏关闭和拖放成功会隐藏，拖放取消保持显示，后续触发复用；测试宿主没有合法应用 URL 时拖拽视图保持禁用；bridge 析构后面板消失。
 
 - [ ] **Step 2: Run tests to verify they fail**
 
@@ -47,9 +47,9 @@ Run: `cmake --build build --target mac_interaction_tests --parallel 4 && QT_QPA_
 
 Expected: FAIL，因为引导面板尚不存在。
 
-- [ ] **Step 3: Implement the minimal panel and drag source**
+- [ ] **Step 3: Implement the minimal panel, drag source, and paste-event preflight**
 
-在 `DesktopBridge_mac.mm` 内加入私有 `NSImageView<NSDraggingSource>`、Bundle 校验、按需面板创建/复用和析构清理；`canPaste()` 未授权分支显示面板并更新诚实错误文案。
+在 `DesktopBridge_mac.mm` 内加入私有 `NSImageView<NSDraggingSource>`、Bundle 校验、按需面板创建/复用和析构清理；`canPaste()` 同时检查 AX 信任与 `CGPreflightPostEventAccess()`，任一失败都显示面板并更新诚实错误文案。共享粘贴流程在等待前固定并激活目标，等待后只向仍处于前台的同一目标发送事件。
 
 - [ ] **Step 4: Run focused tests**
 

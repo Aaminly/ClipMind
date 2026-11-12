@@ -18,6 +18,7 @@
 #include <QKeySequence>
 #include <QFileIconProvider>
 #include <QHash>
+#include <utility>
 #include <windows.h>
 #include <shobjidl.h>
 #include <winrt/Windows.ApplicationModel.DataTransfer.h>
@@ -29,7 +30,7 @@
 #include <winrt/Windows.Storage.Streams.h>
 
 static QHash<QString,QString> capturedApplicationPaths;
-struct WinState { HWND window=nullptr, target=nullptr; DesktopBridge* bridge=nullptr; int hotkeyId=1; int stackHotkeyId=3; bool stackEnabled=false; bool shareApartment=false; winrt::Windows::ApplicationModel::DataTransfer::DataTransferManager shareManager{nullptr}; winrt::event_token shareToken{}; };
+struct WinState { HWND window=nullptr, target=nullptr, pasteTarget=nullptr; DesktopBridge* bridge=nullptr; int hotkeyId=1; int stackHotkeyId=3; bool stackEnabled=false; bool shareApartment=false; winrt::Windows::ApplicationModel::DataTransfer::DataTransferManager shareManager{nullptr}; winrt::event_token shareToken{}; };
 static LRESULT CALLBACK windowProc(HWND hwnd,UINT msg,WPARAM w,LPARAM l) {
     auto* s=reinterpret_cast<WinState*>(GetWindowLongPtr(hwnd,GWLP_USERDATA));
     if(msg==WM_NCCREATE) { s=static_cast<WinState*>(reinterpret_cast<CREATESTRUCT*>(l)->lpCreateParams); SetWindowLongPtr(hwnd,GWLP_USERDATA,reinterpret_cast<LONG_PTR>(s)); }
@@ -96,9 +97,14 @@ bool DesktopBridge::canPaste() {
     error.clear(); auto* s=static_cast<WinState*>(native);
     if(!IsWindow(s->target)) { error="目标窗口已关闭，请从目标应用用快捷键呼出"; return false; } return true;
 }
+bool DesktopBridge::activatePasteTarget() {
+    if(!canPaste()) return false; auto* s=static_cast<WinState*>(native); s->pasteTarget=s->target;
+    if(!SetForegroundWindow(s->pasteTarget)) {s->pasteTarget=nullptr;error="系统拒绝切换目标窗口";return false;} return true;
+}
 bool DesktopBridge::sendPaste() {
-    if(!canPaste()) return false; auto* s=static_cast<WinState*>(native);
-    if(!SetForegroundWindow(s->target) || GetForegroundWindow()!=s->target) { error="系统拒绝切换目标窗口"; return false; }
+    auto* s=static_cast<WinState*>(native); HWND target=std::exchange(s->pasteTarget,nullptr);
+    if(!IsWindow(target)) {error="目标窗口已关闭，未发送粘贴";return false;}
+    if(!pasteTargetIsFrontmost(reinterpret_cast<quintptr>(target),reinterpret_cast<quintptr>(GetForegroundWindow()))) {error="目标窗口未处于前台，未发送粘贴";return false;}
     INPUT inputs[4]={}; WORD keys[]={VK_CONTROL,'V','V',VK_CONTROL};
     for(int i=0;i<4;i++) { inputs[i].type=INPUT_KEYBOARD; inputs[i].ki.wVk=keys[i]; inputs[i].ki.dwFlags=i>=2?KEYEVENTF_KEYUP:0; }
     if(SendInput(4,inputs,sizeof(INPUT))!=4) { error="粘贴事件未完整发送，可能受目标应用权限限制"; return false; } return true;

@@ -179,6 +179,7 @@ bool HistoryModel::beginPasteClip(const Clip& clip,bool plain,const QString& que
     if(clip.parts.isEmpty()) {setStatus("没有可粘贴的内容"); return false;}
     if(!desktop->write(clip,plain)) {setStatus(desktop->lastError()); return false;}
     pastePending=true; emit hideRequested();
+    if(!desktop->activatePasteTarget()) {pastePending=false;setStatus(desktop->lastError());desktop->requestShow();emit pasteFinished(false);return false;}
     QTimer::singleShot(120,this,[this,queueId,id=clip.id] {
         bool sent=desktop->sendPaste(); pastePending=false;
         if(sent) { if(!queueId.isEmpty()) { store.queueAction("consume",queueId); emit queueChanged(); } if(!id.isEmpty() && !moveToFront(id)) {emit pasteFinished(sent);return;} setStatus("已发送粘贴指令"); }

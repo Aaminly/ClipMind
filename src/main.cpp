@@ -302,6 +302,7 @@ Window {
     auto* settingsAction=editMenu->addAction("设置…",window,[window] {QMetaObject::invokeMethod(window,"openSettings");});
     settingsAction->setMenuRole(QAction::PreferencesRole); settingsAction->setShortcut(QKeySequence::Preferences);
     editMenu->addAction("打开剪贴板",&desktop,&DesktopBridge::requestShow);
+    editMenu->addAction("辅助功能权限…",&desktop,&DesktopBridge::openAccessibilitySettings);
     editMenu->addAction("复制所选记录",window,[window,&history] {QVariant ids; QMetaObject::invokeMethod(window,"selectedItems",Q_RETURN_ARG(QVariant,ids)); history.copyItems(ids.toStringList());});
     editMenu->addAction("粘贴所选记录",window,[window,&history] {QVariant ids; QMetaObject::invokeMethod(window,"selectedItems",Q_RETURN_ARG(QVariant,ids)); history.pasteItems(ids.toStringList());});
     editMenu->addAction("分享所选记录…",window,[window] {QMetaObject::invokeMethod(window,"shareSelection");});
@@ -313,6 +314,9 @@ Window {
 #endif
     QSystemTrayIcon tray{trayIcon};
     QMenu menu; menu.addAction("打开 ClipMind",&desktop,&DesktopBridge::requestShow);
+#ifdef Q_OS_MACOS
+    menu.addAction("辅助功能权限…",&desktop,&DesktopBridge::openAccessibilitySettings);
+#endif
     auto* pause=menu.addAction("暂停记录"); pause->setCheckable(true);
     QObject::connect(pause,&QAction::toggled,&history,&HistoryModel::setPaused);
     QObject::connect(&history,&HistoryModel::pausedChanged,pause,[&] { pause->setChecked(history.paused()); });

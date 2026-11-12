@@ -10,6 +10,10 @@
 @property(nonatomic,strong) NSURL* bundleURL;
 + (NSURL*)validApplicationURL:(NSURL*)root executableURL:(NSURL*)executable;
 @end
+namespace {
+bool accessibilityAllowed=true;
+bool testAccessibilityAccess() {return accessibilityAllowed;}
+}
 class MacInteractionTests: public QObject {
     Q_OBJECT
 private slots:
@@ -34,15 +38,20 @@ private slots:
             };
             NSView* icon=find(find,current.contentView); QVERIFY(icon);
             QVERIFY([icon valueForKey:@"bundleURL"]==nil); // The test executable must not masquerade as ClipMind.app.
-            [current close]; QVERIFY(!current.visible);
+            NSButton* cancel=(NSButton*)find(find,current.contentView);
+            for(NSView* child in current.contentView.subviews)
+                if([child.identifier isEqualToString:@"ClipMindAccessibilityCancel"]) cancel=(NSButton*)child;
+            QVERIFY(cancel && [cancel isKindOfClass:NSButton.class]); [cancel performClick:nil]; QVERIFY(!current.visible);
             bridge.showAccessibilityGuide();
             QTRY_COMPARE(guides().count,NSUInteger(1));
             QVERIFY(guides().firstObject==current); QVERIFY(current.visible);
-            if(!AXIsProcessTrusted()) {
-                QVERIFY(!bridge.canPaste());
-                QVERIFY(bridge.lastError().contains("拖入辅助功能列表"));
-                QTRY_VERIFY([NSRunningApplication runningApplicationsWithBundleIdentifier:@"com.apple.systempreferences"].count>0);
-            }
+            [[current standardWindowButton:NSWindowCloseButton] performClick:nil]; QVERIFY(!current.visible);
+            bridge.showAccessibilityGuide(); QVERIFY(current.visible);
+            [(id<NSDraggingSource>)icon draggingSession:(NSDraggingSession*)icon endedAtPoint:NSZeroPoint operation:NSDragOperationCopy];
+            QVERIFY(!current.visible);
+            bridge.showAccessibilityGuide(); QVERIFY(current.visible);
+            [(id<NSDraggingSource>)icon draggingSession:(NSDraggingSession*)icon endedAtPoint:NSZeroPoint operation:NSDragOperationNone];
+            QVERIFY(current.visible);
         }
         QTRY_VERIFY(guide==nil);
         QTRY_COMPARE(guides().count,NSUInteger(0));
@@ -64,6 +73,37 @@ private slots:
         QVERIFY([AccessibilityDragIconView validApplicationURL:rootURL executableURL:[NSURL fileURLWithPath:outside.toNSString()]]==nil);
         auto* icon=[[AccessibilityDragIconView alloc] initWithFrame:NSZeroRect];
         QCOMPARE([icon draggingSession:(NSDraggingSession*)icon sourceOperationMaskForDraggingContext:NSDraggingContextOutsideApplication],NSDragOperationCopy);
+    }
+    void pastePermissionUsesAccessibilityOnly() {
+        DesktopBridge::accessibilityAccess=&testAccessibilityAccess;
+        const auto reset=qScopeGuard([] {DesktopBridge::resetPermissionAccessors();});
+        DesktopBridge bridge;
+        const auto guideVisible=[] {
+            for(NSWindow* window in NSApp.windows)
+                if(window.visible && [window.identifier isEqualToString:@"ClipMindAccessibilityGuide"]) return true;
+            return false;
+        };
+
+        accessibilityAllowed=false;
+        QVERIFY(!guideVisible());
+        QVERIFY(!bridge.canPaste());
+        QVERIFY(bridge.lastError().contains("辅助功能"));
+        QVERIFY(!guideVisible());
+        accessibilityAllowed=true;
+        QVERIFY(!bridge.canPaste());
+        QVERIFY(bridge.lastError().contains("没有可返回的应用"));
+    }
+    void pasteMenuShortcutRequiresExactCommandV() {
+        QVERIFY(DesktopBridge::isPasteMenuShortcut("v",kAXMenuItemModifierNone,true));
+        QVERIFY(DesktopBridge::isPasteMenuShortcut("V",kAXMenuItemModifierNone,true));
+        QVERIFY(!DesktopBridge::isPasteMenuShortcut("v",kAXMenuItemModifierShift,true));
+        QVERIFY(!DesktopBridge::isPasteMenuShortcut("c",kAXMenuItemModifierNone,true));
+        QVERIFY(!DesktopBridge::isPasteMenuShortcut("v",kAXMenuItemModifierNone,false));
+    }
+    void pasteTargetMustStayFrontmost() {
+        QVERIFY(DesktopBridge::pasteTargetIsFrontmost(42,42));
+        QVERIFY(!DesktopBridge::pasteTargetIsFrontmost(42,0));
+        QVERIFY(!DesktopBridge::pasteTargetIsFrontmost(42,43));
     }
     void filePreviewResolvesOldFinderReferenceAndFillsBody() {
         if(QGuiApplication::platformName()!="cocoa") QSKIP("Requires native Quick Look");
