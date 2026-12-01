@@ -93,7 +93,7 @@ bool DesktopBridge::write(const Clip& c,bool plain) {
     bool wasPaused=paused; paused=true; QApplication::clipboard()->setMimeData(mime); generation=GetClipboardSequenceNumber(); paused=wasPaused;
     if(!QApplication::clipboard()->ownsClipboard()) { error="系统剪贴板被占用，写入失败"; return false; } return true;
 }
-bool DesktopBridge::canPaste() {
+bool DesktopBridge::canPaste(bool) {
     error.clear(); auto* s=static_cast<WinState*>(native);
     if(!IsWindow(s->target)) { error="目标窗口已关闭，请从目标应用用快捷键呼出"; return false; } return true;
 }

@@ -1,6 +1,7 @@
 #include <QtTest>
 #include <QWindow>
 #include <QGuiApplication>
+#include <utility>
 #import <QuartzCore/QuartzCore.h>
 #import <QuickLookUI/QuickLookUI.h>
 #import <ApplicationServices/ApplicationServices.h>
@@ -12,7 +13,11 @@
 @end
 namespace {
 bool accessibilityAllowed=true;
+bool postEventAllowed=true;
 bool testAccessibilityAccess() {return accessibilityAllowed;}
+bool testPostEventAccess() {return postEventAllowed;}
+int settingsOpens=0;
+bool testOpenAccessibilitySettings() {++settingsOpens; return true;}
 }
 class MacInteractionTests: public QObject {
     Q_OBJECT
@@ -74,8 +79,9 @@ private slots:
         auto* icon=[[AccessibilityDragIconView alloc] initWithFrame:NSZeroRect];
         QCOMPARE([icon draggingSession:(NSDraggingSession*)icon sourceOperationMaskForDraggingContext:NSDraggingContextOutsideApplication],NSDragOperationCopy);
     }
-    void pastePermissionUsesAccessibilityOnly() {
+    void pasteRequiresSystemPermissionToSendKeys() {
         DesktopBridge::accessibilityAccess=&testAccessibilityAccess;
+        DesktopBridge::postEventAccess=&testPostEventAccess;
         const auto reset=qScopeGuard([] {DesktopBridge::resetPermissionAccessors();});
         DesktopBridge bridge;
         const auto guideVisible=[] {
@@ -90,15 +96,56 @@ private slots:
         QVERIFY(bridge.lastError().contains("辅助功能"));
         QVERIFY(!guideVisible());
         accessibilityAllowed=true;
+        postEventAllowed=false;
+        QVERIFY(!bridge.canPaste());
+        QVERIFY(bridge.lastError().contains("发送粘贴按键"));
+        QVERIFY(!guideVisible());
+
+        postEventAllowed=true;
         QVERIFY(!bridge.canPaste());
         QVERIFY(bridge.lastError().contains("没有可返回的应用"));
     }
-    void pasteMenuShortcutRequiresExactCommandV() {
-        QVERIFY(DesktopBridge::isPasteMenuShortcut("v",kAXMenuItemModifierNone,true));
-        QVERIFY(DesktopBridge::isPasteMenuShortcut("V",kAXMenuItemModifierNone,true));
-        QVERIFY(!DesktopBridge::isPasteMenuShortcut("v",kAXMenuItemModifierShift,true));
-        QVERIFY(!DesktopBridge::isPasteMenuShortcut("c",kAXMenuItemModifierNone,true));
-        QVERIFY(!DesktopBridge::isPasteMenuShortcut("v",kAXMenuItemModifierNone,false));
+    void directPasteDenialOpensAuthorizationGuide() {
+        DesktopBridge::accessibilityAccess=&testAccessibilityAccess;
+        DesktopBridge::postEventAccess=&testPostEventAccess;
+        settingsOpens=0;
+        const auto opener=std::exchange(DesktopBridge::accessibilitySettingsOpener,&testOpenAccessibilitySettings);
+        const auto reset=qScopeGuard([opener] {
+            DesktopBridge::resetPermissionAccessors();
+            DesktopBridge::accessibilitySettingsOpener=opener;
+        });
+        __weak NSWindow* guide=nil;
+        @autoreleasepool {
+            DesktopBridge bridge;
+            const auto visibleGuide=[]() -> NSWindow* {
+                for (NSWindow* window in NSApp.windows)
+                    if (window.visible && [window.identifier isEqualToString:@"ClipMindAccessibilityGuide"]) return window;
+                return nil;
+            };
+
+            accessibilityAllowed=false;
+            postEventAllowed=true;
+            QVERIFY(!bridge.canPaste(true));
+            QCOMPARE(settingsOpens,1);
+            guide=visibleGuide();
+            QVERIFY(guide);
+            [[guide standardWindowButton:NSWindowCloseButton] performClick:nil];
+            QVERIFY(!visibleGuide());
+
+            accessibilityAllowed=true;
+            postEventAllowed=false;
+            QVERIFY(!bridge.canPaste(true));
+            QCOMPARE(settingsOpens,2);
+            QVERIFY(visibleGuide()==guide);
+            [[guide standardWindowButton:NSWindowCloseButton] performClick:nil];
+
+            postEventAllowed=true;
+            QVERIFY(!bridge.canPaste(true));
+            QVERIFY(bridge.lastError().contains("没有可返回的应用"));
+            QCOMPARE(settingsOpens,2);
+            QVERIFY(!visibleGuide());
+        }
+        QTRY_VERIFY(guide==nil);
     }
     void pasteTargetMustStayFrontmost() {
         QVERIFY(DesktopBridge::pasteTargetIsFrontmost(42,42));

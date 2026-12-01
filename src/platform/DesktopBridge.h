@@ -53,7 +53,7 @@ public:
     bool setStackEnabled(bool enabled);
     void setExcludedApps(const QStringList& apps) { excludedApps=apps; }
     virtual bool write(const Clip& clip, bool plain);
-    virtual bool canPaste();
+    virtual bool canPaste(bool showPermissionGuide=false);
     virtual bool activatePasteTarget();
     virtual bool sendPaste();
     bool share(const Clip& clip, QWindow* window,const QRectF& anchor);
@@ -61,7 +61,6 @@ public:
     bool startNativeDrag(const Clip& clip,QWindow* window);
     void showAccessibilityGuide();
     void openAccessibilitySettings();
-    static bool isPasteMenuShortcut(const QString& command,quint64 modifiers,bool enabled);
 #endif
     Q_INVOKABLE QString lastError() const { return error; }
 public slots:
@@ -85,6 +84,8 @@ private:
     friend class MacInteractionTests;
     using PermissionAccessor=bool(*)();
     static PermissionAccessor accessibilityAccess;
+    static PermissionAccessor postEventAccess;
+    static bool (*accessibilitySettingsOpener)();
     static void resetPermissionAccessors();
     bool ensurePastePermission();
 #endif

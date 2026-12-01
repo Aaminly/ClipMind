@@ -12,7 +12,8 @@ class PasteBridge final : public DesktopBridge {
 public:
     QStringList calls;
     bool write(const Clip&,bool) override {calls<<"write";return true;}
-    bool canPaste() override {calls<<"canPaste";return true;}
+    bool showPermissionGuide=false;
+    bool canPaste(bool showGuide) override {calls<<"canPaste";showPermissionGuide=showGuide;return true;}
     bool activatePasteTarget() override {calls<<"activate";return true;}
     bool sendPaste() override {calls<<"send";return false;}
 };
@@ -109,9 +110,27 @@ private slots:
     QVERIFY(model.createText("newer"));const auto newer=model.idAt(0);model.enqueue(older);
     QSignalSpy finished(&model,&HistoryModel::pasteFinished);
     QVERIFY(model.pasteNext());QCOMPARE(desktop.calls,QStringList({"canPaste","write","activate"}));
+    QVERIFY(desktop.showPermissionGuide);
     QCOMPARE(model.queueCount(),1);QCOMPARE(model.idAt(0),newer);
     QTRY_COMPARE(finished.count(),1);QCOMPARE(desktop.calls.last(),QString("send"));
     QCOMPARE(finished.first().first().toBool(),false);QCOMPARE(model.queueCount(),1);QCOMPARE(model.idAt(0),newer);
+ }
+
+ void copyAndMissingRecordsSkipPastePreflight() {
+    PasteBridge desktop;
+    HistoryModel model(":memory:",&desktop);
+    QVERIFY(model.createText("copy"));
+    const auto id=model.idAt(0);
+    QVERIFY(!model.paste("missing"));
+    QVERIFY(desktop.calls.isEmpty());
+    QVERIFY(model.copy(id));
+    QCOMPARE(desktop.calls,QStringList({"write"}));
+    QVERIFY(!desktop.showPermissionGuide);
+    desktop.calls.clear();
+    model.applyPreferences({{"destination","clipboard"}});
+    QVERIFY(model.paste(id));
+    QCOMPARE(desktop.calls,QStringList({"write"}));
+    QVERIFY(!desktop.showPermissionGuide);
  }
 
  void refreshingAndCapturingKeepExistingRowsAlive() {

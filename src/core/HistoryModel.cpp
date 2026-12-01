@@ -175,8 +175,8 @@ bool HistoryModel::beginPaste(const QString& id,bool plain,bool queued) {
 }
 bool HistoryModel::beginPasteClip(const Clip& clip,bool plain,const QString& queueId) {
     if(!desktop || pastePending) { setStatus("剪贴板不可用或正在粘贴"); return false; }
-    if(!desktop->canPaste()) { setStatus(desktop->lastError()); return false; }
     if(clip.parts.isEmpty()) {setStatus("没有可粘贴的内容"); return false;}
+    if(!desktop->canPaste(true)) { setStatus(desktop->lastError()); return false; }
     if(!desktop->write(clip,plain)) {setStatus(desktop->lastError()); return false;}
     pastePending=true; emit hideRequested();
     if(!desktop->activatePasteTarget()) {pastePending=false;setStatus(desktop->lastError());desktop->requestShow();emit pasteFinished(false);return false;}
