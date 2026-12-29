@@ -1,73 +1,66 @@
 <div align="center">
   <img src="assets/brand/clipmind-256.png" width="96" height="96" alt="ClipMind icon" />
   <h1>ClipMind</h1>
-  <p><strong>Find what you copied. Put it back to work.</strong></p>
-  <p>An open-source clipboard manager for macOS with local clipboard history and optional AI.</p>
-  <p><a href="README.zh-CN.md">简体中文</a> · <a href="#download">Download</a> · <a href="#build-from-source">Build</a> · <a href="#support">Support</a></p>
+  <p><a href="README.zh-CN.md">简体中文</a> · <a href="#download">Download</a> · <a href="#clipmind-in-action">Screenshots</a> · <a href="#build-from-source">Build</a> · <a href="#support">Support</a></p>
 </div>
 
-Looking for an open-source Paste alternative for Mac? ClipMind’s visual clipboard history, quick paste, and snippet boards are inspired by [Paste](https://pasteapp.io/).
+ClipMind is an open-source clipboard manager for Mac inspired by [Paste](https://pasteapp.io/). Press **⌘⌥V** to open your clipboard history, find something you copied earlier, or save clips you reuse to a board.
 
 ## Download
 
-**v0.1.0 · Apple Silicon preview**
+**v0.1.0 · Apple Silicon preview, built for macOS 15.0 and later.**
 
-[**Download the macOS DMG**](https://github.com/Aaminly/ClipMind/releases/download/v0.1.0/ClipMind-0.1-macOS15-arm64-online-models.dmg) · [ZIP with the DMG and license notices](https://github.com/Aaminly/ClipMind/releases/download/v0.1.0/ClipMind-v0.1.0-macOS-Apple-Silicon.zip) · [Release notes and SHA-256](https://github.com/Aaminly/ClipMind/releases/tag/v0.1.0)
+[Download DMG](https://github.com/Aaminly/ClipMind/releases/download/v0.1.0/ClipMind-0.1-macOS15-arm64-online-models.dmg) · [DMG and licenses (ZIP)](https://github.com/Aaminly/ClipMind/releases/download/v0.1.0/ClipMind-v0.1.0-macOS-Apple-Silicon.zip) · [Release notes and SHA-256](https://github.com/Aaminly/ClipMind/releases/tag/v0.1.0)
 
-- **Signing.** The app is ad-hoc signed and **not notarized by Apple**. macOS may show a Gatekeeper warning.
-- **Validation.** On an Apple Silicon Mac running macOS 27.3.1, all 17 CTest targets passed, including the two offscreen UI smoke tests, and the packaged app passed its offscreen smoke test, signature verification, and DMG integrity check. macOS 15.0+ is the build target. Hands-on checks on macOS 15.6.1 and 26, first launch through Gatekeeper, and direct paste into another app after granting Accessibility remain unverified for this package.
-- **Windows.** The installer is deferred. [Build with Qt and MSVC](#build-from-source) for experimental use.
+The app is ad-hoc signed and **not notarized by Apple**. Gatekeeper may show a warning the first time you open it. On an Apple Silicon Mac running macOS 27.3.1, it passed 17 automated tests. The packaged app passed offscreen launch, signature, and DMG checks. Hands-on checks on macOS 15.6.1 and 26, first launch through Gatekeeper, and pasting into another app after granting Accessibility access are pending.
 
-This package uses Qt 6.11.2 under LGPLv3. [Notices and full license texts](https://github.com/Aaminly/ClipMind/releases/download/v0.1.0/ClipMind-v0.1.0-macOS-NOTICES.txt) · [Corresponding source and relinking instructions](https://github.com/Aaminly/ClipMind/releases/download/v0.1.0/ClipMind-v0.1.0-macOS-sources-and-licenses.zip).
+Windows has an [experimental source build](#build-from-source) that still needs testing on a Windows machine.
+
+The installer includes Qt 6.11.2 under LGPLv3. [License texts](https://github.com/Aaminly/ClipMind/releases/download/v0.1.0/ClipMind-v0.1.0-macOS-NOTICES.txt) · [Corresponding source and relinking instructions](https://github.com/Aaminly/ClipMind/releases/download/v0.1.0/ClipMind-v0.1.0-macOS-sources-and-licenses.zip)
 
 **ClipMind source** · [ZIP](https://github.com/Aaminly/ClipMind/archive/refs/tags/v0.1.0.zip) · [tar.gz](https://github.com/Aaminly/ClipMind/archive/refs/tags/v0.1.0.tar.gz)
 
 ## ClipMind in action
 
-Captured on a Mac running ClipMind v0.1.0 with demo data.
+Screenshots from v0.1.0 on a Mac, using demo clips.
 
 ### Clipboard history
 
-Browse recent text, links, images, colors, and code in the clipboard panel.
-
-![ClipMind on macOS showing its clipboard history with a note, image, link, color swatch, and code snippet](assets/screenshots/clipboard-history.png)
+![Text, an image, a link, a color swatch, and a code snippet in the clipboard panel](assets/screenshots/clipboard-history.png)
 
 ### Search
 
-Type a keyword to narrow the history to matching clips.
-
-![ClipMind filtering clipboard history with the search term notes](assets/screenshots/clipboard-search.png)
+![Four clipboard records returned by a search for notes](assets/screenshots/clipboard-search.png)
 
 ### Favorites
 
-Keep frequently reused clips in named, color-coded boards. The Design Assets board is selected here.
-
-![The Design Assets favorites board selected in ClipMind, showing its saved clips](assets/screenshots/favorite-boards.png)
+![The Design Assets board showing saved images, colors, code, and notes](assets/screenshots/favorite-boards.png)
 
 ## Get started
 
-1. Open ClipMind and press **⌘⌥V** on macOS or **Ctrl+Alt+V** on Windows to show the clipboard panel.
-2. Search your history or browse with the arrow keys. Press **Space** to preview, **Enter** to paste, or **Esc** to close.
-3. To paste directly into another app on macOS, grant ClipMind Accessibility access when prompted. The context menu also lets you copy a record back to the system clipboard.
+1. Press **⌘⌥V** on Mac to open the panel. The default shortcut in the Windows build is **Ctrl+Alt+V**.
+2. Click the magnifying glass to search or use the arrow keys to select a clip. Press **Space** to preview and **Enter** to paste. **Esc** clears an active search, then closes the panel on a second press.
+3. Direct paste into another Mac app requires Accessibility access. You can also use **Copy** from the right-click menu, then paste in the other app.
 
-## What you can do
+The right-click menu also lets you edit text, paste as plain text, read text from images with OCR, and add clips to a board or paste queue. Use `.aiclip` files to import or export history.
 
-- **Recover recent copies.** Browse text, links, images, and file references. Edit text, paste as plain text, and run OCR on images.
-- **Keep reusable snippets handy.** Use named boards, queue clips for sequential paste, and exchange history through `.aiclip` archives.
-- **Search by meaning.** Download a local embedding model to add semantic results to keyword search.
-- **Build a personal wiki.** Save selected clips as sources, review drafts, and search or ask questions about your pages with local models.
-- **Connect your AI tools.** Configure a compatible Chat Completions endpoint or explicitly grant a local MCP client clipboard access.
+## Local models and AI connections
 
-## Your data
+Semantic search and wiki Q&A run on your Mac after you download the local models. The two models total about 2.47 GB.
 
-- Clipboard history is stored in a local SQLite database without application-level encryption. Settings include app exclusions and retention limits. Pause capture from the tray or panel menu.
-- Optional macOS iCloud Drive sync covers supported clips, boards, and saved wiki pages. File references, credentials, indexes, and unsaved drafts stay local.
-- Local models download on request and run on-device. When you request cloud AI generation, ClipMind sends your prompt and the selected clips’ text, titles, and record IDs to the endpoint you configured.
-- MCP starts disabled. You can grant read-only access or allow creating text clips.
+If you configure a cloud service with a Chat Completions API, clicking Generate sends your prompt and the selected clips’ text, titles, and record IDs to that endpoint. MCP is off by default. With read-only access, a client can see undeleted text history and boards. You can also grant permission to create text clips.
+
+## History and sync
+
+History is stored in a local SQLite database by default, without app-level encryption. You can pause capture, exclude individual apps, or set how long to keep history.
+
+On Mac, you can use iCloud Drive to sync supported clips, boards, and saved wiki pages. File references, credentials, indexes, and unsaved drafts stay on your device.
 
 ## Build from source
 
-**macOS.** Install Xcode Command Line Tools, then run these commands from the repository root:
+### macOS
+
+Install the Xcode Command Line Tools. Run these commands from the repository root.
 
 ```sh
 brew install cmake ninja uv
@@ -77,19 +70,19 @@ uvx --from aqtinstall aqt install-qt mac desktop 6.11.2 clang_64 \
 ./scripts/build-macos.sh
 ```
 
-The script builds and tests the app and creates a DMG containing an ad-hoc-signed app in `dist/`. Set `QT_ROOT` to use an existing official Qt SDK. The local build is unnotarized.
+The script runs the tests and puts a DMG containing the ad-hoc-signed app in `dist/`. If you already have the official Qt SDK, set `QT_ROOT` to its path.
 
-**Windows.** From an MSVC developer PowerShell with CMake, Ninja, and Qt 6.8+ installed, add Qt's `bin` to `PATH` and set `CMAKE_PREFIX_PATH` to your Qt SDK. Run `./scripts/build-windows.ps1` to stage the app and its dependencies in `dist/windows/`.
+### Windows (experimental)
 
-See the [build and usage guide (中文)](docs/guide.zh-CN.md) for model downloads, MCP permissions, and test commands.
+Use an MSVC developer PowerShell with CMake, Ninja, and the Qt 6.8+ MSVC kit. Add Qt’s `bin` directory to `PATH`, set `CMAKE_PREFIX_PATH` to the Qt SDK, and run `./scripts/build-windows.ps1`. The output goes to `dist/windows/`.
+
+See the [build and usage guide (Chinese)](docs/guide.zh-CN.md) for more about model downloads and MCP.
 
 ## License
 
-ClipMind's original code is available under the [MIT License](LICENSE). See [Third-party notices](THIRD_PARTY_NOTICES.md) for dependencies, model licenses, and donation-image attribution.
+ClipMind’s original code is under the [MIT License](LICENSE). See the [third-party notices](THIRD_PARTY_NOTICES.md) for dependency and model licenses and the source of the donation images.
 
 ## Support
-
-If ClipMind is part of your daily workflow, you can support its development via WeChat Pay or Alipay.
 
 | WeChat Pay | Alipay |
 | :---: | :---: |
