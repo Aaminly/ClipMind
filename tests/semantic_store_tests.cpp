@@ -19,12 +19,13 @@ private slots:
     }
     void unicodeBatchesAndTransactions() {
         QTemporaryDir dir; const auto path=dir.filePath("history.sqlite");
+        HistoryStore history(path);
+        QVERIFY2(history.isOpen(), qPrintable(history.error()));
         const auto connection=QUuid::createUuid().toString();
         {
             auto db=QSqlDatabase::addDatabase("QSQLITE",connection); db.setDatabaseName(path); QVERIFY(db.open()); QSqlQuery q(db);
-            QVERIFY(q.exec("CREATE TABLE clips(id TEXT PRIMARY KEY,title TEXT,text TEXT,source TEXT,source_id TEXT,kind TEXT,created INTEGER,pinned INTEGER,board_id TEXT,deleted INTEGER)"));
             const QString content=QString::fromUtf8("中文😀").repeated(3000);
-            q.prepare("INSERT INTO clips VALUES('x','X',?,'App','app','text',7,0,'',0)"); q.addBindValue(content); QVERIFY(q.exec());
+            q.prepare("INSERT INTO clips(id,title,text,source,source_id,kind,created,pinned,board_id,deleted,hash) VALUES('x','X',?,'App','app','text',7,0,'',0,X'01')"); q.addBindValue(content); QVERIFY(q.exec());
             SemanticStore store(path); QCOMPARE(store.latestTextId(),QString("x"));
             auto chunks=store.pending(3); QCOMPARE(chunks.size(),3);
             auto broken=chunks; auto invalid=broken[2].toMap(); invalid["nextOffset"]=-1; broken[2]=invalid;
@@ -46,7 +47,7 @@ private slots:
             QVERIFY(store.search({1.,0.},{},{},false,{},12,std::make_shared<std::atomic_bool>(true)).isEmpty());
             QVERIFY(q.exec("UPDATE clips SET text='replacement' WHERE id='x'")); const auto stale=store.pending();
             QVERIFY(q.exec("DELETE FROM clips WHERE id='x'"));
-            QVERIFY(q.exec("INSERT INTO clips VALUES('x','X','replacement','App','app','text',7,0,'',0)"));
+            QVERIFY(q.exec("INSERT INTO clips(id,title,text,source,source_id,kind,created,pinned,board_id,deleted,hash) VALUES('x','X','replacement','App','app','text',7,0,'',0,X'01')"));
             const auto fresh=store.pending(); QVERIFY(stale[0].toMap()["version"]!=fresh[0].toMap()["version"]);
             QVERIFY(store.put(stale,{QVariant(QVariantList{1.,0.})})); QVERIFY(store.search({1.,0.}).isEmpty());
             QVERIFY(store.put(fresh,{QVariant(QVariantList{1.,0.})})); QCOMPARE(store.search({1.,0.}).size(),1);
@@ -59,13 +60,14 @@ private slots:
     }
     void lifecycle() {
         QTemporaryDir dir; const auto path=dir.filePath("history.sqlite");
+        HistoryStore history(path);
+        QVERIFY2(history.isOpen(), qPrintable(history.error()));
         const auto connection=QUuid::createUuid().toString();
         {
             auto db=QSqlDatabase::addDatabase("QSQLITE",connection); db.setDatabaseName(path); QVERIFY(db.open());
             QSqlQuery q(db);
-            QVERIFY(q.exec("CREATE TABLE clips(id TEXT PRIMARY KEY,title TEXT,text TEXT,source TEXT,source_id TEXT,kind TEXT,created INTEGER,pinned INTEGER,board_id TEXT,deleted INTEGER)"));
-            q.prepare("INSERT INTO clips VALUES('a','A',?,'App','app','text',1,1,'board',0)"); q.addBindValue(QString(1500,'a')); QVERIFY(q.exec());
-            QVERIFY(q.exec("INSERT INTO clips VALUES('b','B','second','App','app','link',2,0,'',0)"));
+            q.prepare("INSERT INTO clips(id,title,text,source,source_id,kind,created,pinned,board_id,deleted,hash) VALUES('a','A',?,'App','app','text',1,1,'board',0,X'01')"); q.addBindValue(QString(1500,'a')); QVERIFY(q.exec());
+            QVERIFY(q.exec("INSERT INTO clips(id,title,text,source,source_id,kind,created,pinned,board_id,deleted,hash) VALUES('b','B','second','App','app','link',2,0,'',0,X'02')"));
             {
                 SemanticStore store(path); QVERIFY2(store.isOpen(),qPrintable(store.error()));
                 auto chunks=store.pending(2); QCOMPARE(chunks.size(),2); QCOMPARE(chunks[0].toMap()["id"].toString(),QString("b"));

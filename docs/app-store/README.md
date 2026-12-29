@@ -1,15 +1,15 @@
 # ClipMind 上架许可与隐私材料
 
-准备日期：2026-09-19。主体与联系信息已由用户确认：**LiuYi / 28622560+Aaminly@users.noreply.github.com**。
+这些文件是 2026-09-19 的上架准备草稿。历史联系信息已脱敏。项目反馈请使用 [ClipMind Issues](https://github.com/Aaminly/ClipMind/issues)。
 
 ## 材料入口
 
 | 材料 | 用途 | 状态 |
 |---|---|---|
-| [隐私政策](privacy-policy.zh-CN.md) | 对外政策正文；可用于网站页面 | 已按当前代码起草，尚未公开发布；生效日期待发布时确定 |
+| [隐私政策](privacy-policy.zh-CN.md) | 对外政策正文；可用于网站页面 | 已按当前代码起草，政策草稿；生效日期待定 |
 | [App Store 隐私填写表](app-privacy-worksheet.md) | App Store Connect 填写依据、清单工程说明和 AI 授权文案 | 可供审阅；第三方服务处理情况未确定，不可直接勾选“零收集” |
 | [Qt 许可审阅材料](qt-license-review.md) | 开源/商业两条路径、已有证据、待办 | 清单已准备；不代表取得 Qt 书面授权或完成最终合规结论 |
-| [Qt 咨询信](qt-inquiry-draft.md) | 向 Qt 询问许可和报价 | 已填姓名和邮箱，未发送 |
+| [Qt 咨询信](qt-inquiry-draft.md) | 向 Qt 询问许可和报价 | 未发送的咨询草稿 |
 | [第三方声明](third-party-notices.md) | 已确认组件署名和许可证索引 | 发布准备稿，需按最终发布包补齐依赖级声明 |
 | [依赖证据](evidence/snapshot.json) | 当前版本、SDK 来源及证据哈希 | 基于当前本机沙盒包，不等于正式发布包 |
 
