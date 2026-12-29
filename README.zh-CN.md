@@ -8,12 +8,17 @@
 
 ## 下载
 
-**v0.1.0 · 源码版**
+**v0.1.0 · Apple 芯片预览版**
 
-[下载 ZIP](https://github.com/Aaminly/ClipMind/archive/refs/tags/v0.1.0.zip) · [下载 tar.gz](https://github.com/Aaminly/ClipMind/archive/refs/tags/v0.1.0.tar.gz) · [发布说明](https://github.com/Aaminly/ClipMind/releases/tag/v0.1.0)
+[**直接下载 macOS DMG**](https://github.com/Aaminly/ClipMind/releases/download/v0.1.0/ClipMind-0.1-macOS15-arm64-online-models.dmg) · [DMG 与许可证 ZIP](https://github.com/Aaminly/ClipMind/releases/download/v0.1.0/ClipMind-v0.1.0-macOS-Apple-Silicon.zip) · [发布说明与 SHA-256](https://github.com/Aaminly/ClipMind/releases/tag/v0.1.0)
 
-- **macOS** · Apple 芯片可[从源码构建](#从源码构建)，构建目标为 macOS 15.0 及以上。安装包待完成平台验收。
-- **Windows** · 可[使用 Qt 和 MSVC 构建](#从源码构建)。当前为实验性支持，待运行验收。
+- **签名。** 应用采用 ad-hoc 签名，**未经 Apple 公证**。打开时可能出现 Gatekeeper 提示。
+- **实测范围。** 在运行 macOS 27.3.1 的 Apple 芯片 Mac 上，17 项 CTest 全部通过，含两项离屏界面冒烟测试。打包后的应用通过离屏启动、签名和 DMG 完整性检查。构建目标为 macOS 15.0 及以上。此包尚未验证 macOS 15.6.1 和 26 的实机交互、经 Gatekeeper 首次打开，以及授予辅助功能权限后向其他应用直接粘贴。
+- **Windows。** 安装包后续发布。实验性版本可[使用 Qt 和 MSVC 构建](#从源码构建)。
+
+此安装包使用 LGPLv3 许可的 Qt 6.11.2。[第三方声明和许可证全文](https://github.com/Aaminly/ClipMind/releases/download/v0.1.0/ClipMind-v0.1.0-macOS-NOTICES.txt) · [对应源码与重新链接说明](https://github.com/Aaminly/ClipMind/releases/download/v0.1.0/ClipMind-v0.1.0-macOS-sources-and-licenses.zip)。
+
+**ClipMind 源码** · [ZIP](https://github.com/Aaminly/ClipMind/archive/refs/tags/v0.1.0.zip) · [tar.gz](https://github.com/Aaminly/ClipMind/archive/refs/tags/v0.1.0.tar.gz)
 
 ## 快速上手
 

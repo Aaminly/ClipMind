@@ -8,12 +8,17 @@
 
 ## Download
 
-**v0.1.0 · Source release**
+**v0.1.0 · Apple Silicon preview**
 
-[Download ZIP](https://github.com/Aaminly/ClipMind/archive/refs/tags/v0.1.0.zip) · [Download tar.gz](https://github.com/Aaminly/ClipMind/archive/refs/tags/v0.1.0.tar.gz) · [Release notes](https://github.com/Aaminly/ClipMind/releases/tag/v0.1.0)
+[**Download the macOS DMG**](https://github.com/Aaminly/ClipMind/releases/download/v0.1.0/ClipMind-0.1-macOS15-arm64-online-models.dmg) · [ZIP with the DMG and license notices](https://github.com/Aaminly/ClipMind/releases/download/v0.1.0/ClipMind-v0.1.0-macOS-Apple-Silicon.zip) · [Release notes and SHA-256](https://github.com/Aaminly/ClipMind/releases/tag/v0.1.0)
 
-- **macOS** · [Build from source](#build-from-source) for Apple Silicon. The build targets macOS 15.0 and later. The installer is pending platform validation.
-- **Windows** · [Build with Qt and MSVC](#build-from-source). Windows support is experimental and runtime validation is pending.
+- **Signing.** The app is ad-hoc signed and **not notarized by Apple**. macOS may show a Gatekeeper warning.
+- **Validation.** On an Apple Silicon Mac running macOS 27.3.1, all 17 CTest targets passed, including the two offscreen UI smoke tests, and the packaged app passed its offscreen smoke test, signature verification, and DMG integrity check. macOS 15.0+ is the build target. Hands-on checks on macOS 15.6.1 and 26, first launch through Gatekeeper, and direct paste into another app after granting Accessibility remain unverified for this package.
+- **Windows.** The installer is deferred. [Build with Qt and MSVC](#build-from-source) for experimental use.
+
+This package uses Qt 6.11.2 under LGPLv3. [Notices and full license texts](https://github.com/Aaminly/ClipMind/releases/download/v0.1.0/ClipMind-v0.1.0-macOS-NOTICES.txt) · [Corresponding source and relinking instructions](https://github.com/Aaminly/ClipMind/releases/download/v0.1.0/ClipMind-v0.1.0-macOS-sources-and-licenses.zip).
+
+**ClipMind source** · [ZIP](https://github.com/Aaminly/ClipMind/archive/refs/tags/v0.1.0.zip) · [tar.gz](https://github.com/Aaminly/ClipMind/archive/refs/tags/v0.1.0.tar.gz)
 
 ## Get started
 
