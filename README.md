@@ -2,9 +2,11 @@
   <img src="assets/brand/clipmind-256.png" width="96" height="96" alt="ClipMind icon" />
   <h1>ClipMind</h1>
   <p><strong>Find what you copied. Put it back to work.</strong></p>
-  <p>A local-first desktop clipboard manager with optional AI tools.</p>
+  <p>An open-source clipboard manager for macOS with local clipboard history and optional AI.</p>
   <p><a href="README.zh-CN.md">简体中文</a> · <a href="#download">Download</a> · <a href="#build-from-source">Build</a> · <a href="#support">Support</a></p>
 </div>
+
+Looking for an open-source Paste alternative for Mac? ClipMind’s visual clipboard history, quick paste, and snippet boards are inspired by [Paste](https://pasteapp.io/).
 
 ## Download
 

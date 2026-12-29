@@ -2,9 +2,11 @@
   <img src="assets/brand/clipmind-256.png" width="96" height="96" alt="ClipMind 图标" />
   <h1>ClipMind</h1>
   <p><strong>找回复制过的内容，随时接着用。</strong></p>
-  <p>本地优先的桌面剪贴板管理器，按需启用 AI 工具。</p>
+  <p>面向 macOS 的开源剪贴板管理器，支持本地剪贴板历史和可选 AI 工具。</p>
   <p><a href="README.md">English</a> · <a href="#下载">下载</a> · <a href="#从源码构建">构建</a> · <a href="#打赏支持">打赏支持</a></p>
 </div>
+
+如果你在寻找 Mac 上的 Paste 开源替代，ClipMind 提供可搜索的剪贴板历史、快速粘贴和片段收藏夹。卡片式历史与收藏方式受 [Paste](https://pasteapp.io/) 启发。
 
 ## 下载
 
