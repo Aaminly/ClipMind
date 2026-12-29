@@ -22,6 +22,28 @@
 
 **ClipMind 源码** · [ZIP](https://github.com/Aaminly/ClipMind/archive/refs/tags/v0.1.0.zip) · [tar.gz](https://github.com/Aaminly/ClipMind/archive/refs/tags/v0.1.0.tar.gz)
 
+## 实机截图
+
+以下画面来自 Mac 上运行的 ClipMind v0.1.0，使用演示剪贴板记录。
+
+### 剪贴板历史
+
+在底部面板横向浏览最近复制的文本、链接、图片、颜色和代码。
+
+![ClipMind 的剪贴板历史面板，展示文本、图片、链接、色卡和代码片段](assets/screenshots/clipboard-history.png)
+
+### 搜索
+
+输入关键词，从剪贴板历史中筛出匹配的记录。
+
+![ClipMind 搜索 notes 后展示匹配的剪贴板记录](assets/screenshots/clipboard-search.png)
+
+### 收藏夹
+
+用带颜色的标签归类常用素材。图中选中了「设计素材」收藏夹。
+
+![ClipMind 选中设计素材收藏夹，面板中显示该收藏夹的记录](assets/screenshots/favorite-boards.png)
+
 ## 快速上手
 
 1. 打开 ClipMind。macOS 按 **⌘⌥V**，Windows 按 **Ctrl+Alt+V**，呼出剪贴板面板。

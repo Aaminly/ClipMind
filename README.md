@@ -22,6 +22,28 @@ This package uses Qt 6.11.2 under LGPLv3. [Notices and full license texts](https
 
 **ClipMind source** · [ZIP](https://github.com/Aaminly/ClipMind/archive/refs/tags/v0.1.0.zip) · [tar.gz](https://github.com/Aaminly/ClipMind/archive/refs/tags/v0.1.0.tar.gz)
 
+## ClipMind in action
+
+Captured on a Mac running ClipMind v0.1.0 with demo data.
+
+### Clipboard history
+
+Browse recent text, links, images, colors, and code in the clipboard panel.
+
+![ClipMind on macOS showing its clipboard history with a note, image, link, color swatch, and code snippet](assets/screenshots/clipboard-history.png)
+
+### Search
+
+Type a keyword to narrow the history to matching clips.
+
+![ClipMind filtering clipboard history with the search term notes](assets/screenshots/clipboard-search.png)
+
+### Favorites
+
+Keep frequently reused clips in named, color-coded boards. The Design Assets board is selected here.
+
+![The Design Assets favorites board selected in ClipMind, showing its saved clips](assets/screenshots/favorite-boards.png)
+
 ## Get started
 
 1. Open ClipMind and press **⌘⌥V** on macOS or **Ctrl+Alt+V** on Windows to show the clipboard panel.
